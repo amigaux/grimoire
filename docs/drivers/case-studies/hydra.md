@@ -6,7 +6,7 @@ status: draft
 
 # Case Study: hydra-amix
 
-[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
+[`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix), Ignacio Soriano's driver with its history kept (the original `isoriano1968/hydra-amix` URL no longer resolves, 2026-11-22), is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
 
 This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The repo ships driver source and build scripts, no binaries; it builds against the stock Amix headers and kernel objects, which are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) ✅.
 
@@ -181,9 +181,9 @@ If you are writing another NE2000/DP8390-class or Zorro II network driver for Am
 
 ## Sources
 
-- [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) — repo README and source (driver entry points, AutoConfig ID `0x08490001`, register offsets, the three-method `hydraautoconfig`, `slink` plumbing, native `make`/`make force` build, the `hya` tool, and the known-issues list). ✅
+- [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix) — repo README and source (driver entry points, AutoConfig ID `0x08490001`, register offsets, the three-method `hydraautoconfig`, `slink` plumbing, native `make`/`make force` build, the `hya` tool, and the known-issues list). ✅
 - The **2026-06 real-hardware milestone** — commit `3147725` "Update Hydra AMIX driver": README "Current Status" (ARP + ICMP ping local & external, RX/TX LEDs, "believed to be the first working AMIX network driver"), the `ETH_MINFRAME` RX fix (`hydra.h`, `hydra.c` `pktsize < ETH_MINFRAME` check) + the broader RX/init hardening (`NIC_DELAY`, RX-ring guards, NIC-init overhaul, bounded RAM helpers), the register-6/`TBCR1` trap guard, and `hya/hydra_test.c` + the `HYDRA_GET_STATUS` / `HYDRA_IOCTL_TEST` ioctls in `hydrauser.h`. ✅ / 🟡 (real-hardware verification is the upstream author's first-party report)
-- [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`isoriano1968/hydra-amix` case-study facts). ✅
+- [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`amigaux/hydra-amix` case-study facts). ✅
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §11 (networking: SVR4 STREAMS TCP/IP, `aen0`) and §5 (driver model: `cdevsw`, STREAMS, `int2_tbl[]`). ✅
 - amix `toolchain/gcc-cross-amix.pin` (the `amigaux/gcc-cross-amix` fork at `33ebadc`) and `README.md` (`make tools`), read 2026-11-20. ✅
 - [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (the stock headers and kernel objects, at `988b0f8`) and [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files), read 2026-11-22. ✅

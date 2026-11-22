@@ -434,7 +434,7 @@ The full, annotated config table lives in [the WinUAE emulation guide](../gettin
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference — `autocon()` Zorro II board discovery; device major/minor model.
 - Hardware/requirements pages on [amigaunix.com](https://www.amigaunix.com/doku.php/home) (community-reported items: GVP Series II, Picasso II/Piccolo/Domino, Ariadne I).
 - The amigaux RTG cards: [`amigaux/amix`](https://github.com/amigaux/amix) `docs/WHATS-NEW.md` section 1.1.2, `userland/packages/x11r6.3/README.md`, `kernel/drivers/va2000/README.md` (a real card on an A3000 with a 68060) and `kernel/drivers/z3660rtg/README.md`; the port's `STATUS.md` at the amix pin `2dff5e4` ("Graphics: VA2000 RTG over Zorro III", HW) (read 2026-11-20).
-- Card-specific repos: [`hydra-amix`](https://github.com/isoriano1968/hydra-amix), [`va2000-amix`](https://github.com/asokero/va2000-amix), [`xrtg-amix`](https://github.com/asokero/xrtg-amix).
+- Card-specific repos: [`hydra-amix`](https://github.com/amigaux/hydra-amix), [`va2000-amix`](https://github.com/asokero/va2000-amix), [`xrtg-amix`](https://github.com/asokero/xrtg-amix).
 - The A4091-on-Amix project, [`amigaux/amix`](https://github.com/amigaux/amix) `kernel/drivers/a4091/` — its `README.md` status table (reproduced locally in Amiberry on real Amix 2.1c ✅; the A4091 board on real hardware pending 🟡; the A4092 on real hardware on the 68060 line). A4091 product id `0x02020054`, the NCR/Symbios 53C710, and the chipset-gated (VPOSR `0xDFF004`) A3000-SCSI detection verified against `driver.conf` (the `0x02020054  a4091queue` row, from which the build harness generates the `sd.c` `scsicard[]` entry), `src/kernel-patches/support.c.patch` (the AGA/ECS chipset gate), and `src/a4091-wr.c` (the 53C710 driver).
 - The **A4092 and the multi-controller install** 🟡 — the `kernel/drivers/a4091/README.md` status table (root filesystem on an A4092 on the 68060 line) and [`amigaux/amix`](https://github.com/amigaux/amix) `media/docs/release-notes-amigaux-1.0.md` ("Installing from CD, and onto a disk behind the A4092": the CD at `cdfs 1,3`, a root behind the A4092 at `c9d0`), measured on one A4000 + Z3660; the `cN = card × 8 + unit` decode on [the device list](../reference/device-list.md).
 - **X on AGA** 🟡 — [hmlio/amix-x11-aga](https://github.com/hmlio/amix-x11-aga): its `README.md` (the `Xaga` colour server, 16 colours on a stock kernel, 256 with a console patch; the real-A4000/030 claim) and `docs/design.md` (the stock X11R4 mono server runs on AGA). Third-party, not reproduced here.
@@ -1745,7 +1745,7 @@ For the full byte offsets, the equivalent root/patch-disk findings, and how to r
 - `amix_21_boot.adf` analysis via [`tools/inspect-adf.sh`](../boot-disks/anatomy-boot-adf.md): `DOS\0` OFS bootblock, failed `xdftool list` (`Invalid Root Block @880`), kernel decompression/checksum strings, NFS/RPC string table, `hat_vtokp_prot` HAT panic string, no clean ELF.
 - `amix_21_root.adf` install scripts (via `tools/inspect-adf.sh`): `BOOTSIZE=2`, `BOOTLEN=BOOTSIZE*2048`, `BREAKPT=120`, `BPART=/dev/dsk/c${SCSI}d0s${BOOTPART}`. The root-filesystem prompt is `[s5]` and empty input selects s5; `ANS="ufs"` appears only as a case branch reached when the user types `ufs` (corrected 2026-07-19 — previously recorded here as the default).
 - Michael Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference (the `rdbunix` kernel image name; statically linked monolithic kernel; `make` in `/usr/sys`).
-- Modern driver repos for the `relocunix` / `make bootpart KERNEL=relocunix` flow: <https://github.com/asokero/va2000-amix>, <https://github.com/isoriano1968/hydra-amix>.
+- Modern driver repos for the `relocunix` / `make bootpart KERNEL=relocunix` flow: <https://github.com/asokero/va2000-amix>, <https://github.com/amigaux/hydra-amix>.
 - amigaunix.com (Superkickstart dual-boot via right mouse button, hardware requirements): <https://www.amigaunix.com/>.
 - The A4091-on-Amix project, [`amigaux/amix`](https://github.com/amigaux/amix) `kernel/drivers/a4091/` — its `README.md` (root on the A4091; the phantom-A3000 that stole card 0, reproduced locally ✅) and `src/`/`tools/`.
 - `amiga/config/unix.c` (`rootdev = ROOTDEV`, `-DROOTDEV`) and `amiga/config/c6s1unix.c` (`C6D0S1 = makedevice(18,22)`, swap `c6d0s2`); `amiga/alien/sd.h` (`SDCARDS`, `sdunit`/`sdcard`/`sdpart` macros).
@@ -1964,7 +1964,7 @@ sources ship in the relink kit, in `usr/sys/amiga/driver/kdb` ✅.
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference (the driver paper) — kernel as object libraries in `/usr/sys`, `kernel.c` switch tables, `rdbunix` image, add-a-driver procedure.
 - `amix_21_boot.adf` analysis via `tools/inspect-adf.sh` — embedded `hat_vtokp_prot: user addr in kernel space` HAT/MMU panic string.
 - `amix_21_root.adf` analysis via `tools/inspect-adf.sh` — installer use of `amixpkg -i -m -d -r /mnt -y standard` and `shutdown -i6`.
-- Modern community driver repos confirming the 2.1 build/relink model and the `relocunix` image name: `github.com/asokero/va2000-amix`, `github.com/isoriano1968/hydra-amix`.
+- Modern community driver repos confirming the 2.1 build/relink model and the `relocunix` image name: `github.com/asokero/va2000-amix`, `github.com/amigaux/hydra-amix`.
 - AT&T SVR4 *DDI/DKI Reference Manual* and *STREAMS Programmer's Guide* (the standard SVR4 substrate cited by the Ditto paper).
 - The 040/060 scope of the CPU, FPU and page-size facts: [`asokero/amix-040-060-port`](https://github.com/asokero/amix-040-060-port) `include-modelb/sys/immu.h` (`NBPP` 4096, `PNUMSHFT` 12) ✅; the [040/060 status page](68040-68060-status.md) (the port, the 68LC060 software-FPU lane) ✅; the [amigaux.org downloads](https://amigaux.org/downloads/) page (the 1.0 68060 media for an A3000, A4000 or A4000T with a Z3660) ✅.
 - The kmem-allocator map (buddy pools / `sptalloc` whole-page scatter; `vtop()` valid for one page; freelist links in a freed chunk's first 8 bytes) — full disassembly of `kmem_alloc`/`kmem_free`/`kmem_allocbpool`/`sptalloc`/`segkmem_alloc`/`page_get` in the shipped kernel, and the DMA-scatter corruption reproduced on a real A4000 + Z3660, from the **amix-cdfs** port @ `31e8c3b` (`NBPP = 2048` per `sys/immu.h`). ✅ See [the driver model DMA-alignment contract](../drivers/driver-model.md#the-dma-alignment-contract-a-vtopd-buffer-must-not-cross-a-page-boundary).
@@ -2945,13 +2945,13 @@ A second real-hardware-verified example is the **`z3660eth`** driver for the **Z
 - The **FTP passive-mode truncation** ✅ — the 2026-10-02 bench matrix (passive from `cdfs` 18/80 short, passive from UFS 0/80, active 0/40, `226` on every truncated transfer) and the earlier 68030 measurement plus the length-gate recipe in `amix-kerntools/tools/amixsync.py` ("the truncation trap"; this `ftpd` has no `SIZE`). The short-write mechanism is a diagnosis from behaviour 🟡.
 - Research brief §11 "Networking, X11, userland" (STREAMS TCP/IP; `aen0`/A2065; static IP, no DHCP; DNS off by default + `libsockdns.so` swap, `in.named`, `/etc/resolv.conf`; `route add default <gw> 1`; NFS server+client; SLIP buggy; no PPP).
 - Research brief §2 "Hardware & requirements" (A2065 native; Hydra via `hydra-amix`; Ariadne I via Gateway 🟡).
-- Research brief §6 (`isoriano1968/hydra-amix` — STREAMS/DLPI, NE2000/DP8390, `cdevsw` slot 47, `hya0`, AutoConfig `0x08490001`, three-method autoconfig detect, native `make`/`make force` build with GCC 2.7.2.3 (its "from amigaunix.com" attribution is 🔴, unsourced, per the toolchain page), `slink` bring-up).
+- Research brief §6 (`amigaux/hydra-amix` — STREAMS/DLPI, NE2000/DP8390, `cdevsw` slot 47, `hya0`, AutoConfig `0x08490001`, three-method autoconfig detect, native `make`/`make force` build with GCC 2.7.2.3 (its "from amigaunix.com" attribution is 🔴, unsourced, per the toolchain page), `slink` bring-up).
 - Research brief §4 "Kernel architecture" (monolithic SVR4; STREAMS, TLI + BSD sockets; no loadable modules in stock Amix).
 - Research brief §3 / §10 (`amix_21_boot.adf` string analysis — embedded NFS/RPC client string table), via `tools/inspect-adf.sh`.
 - Research brief §12 "Quirks checklist" (DNS off by default; SLIP reboot bug).
 - Research brief §13 (cross-toolchain: `gcc-cross-amix` now provides a public `m68k-cbm-sysv4` recipe; native on-box build still simplest).
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference (cites the SVR4 *Streams Programmer's Guide* and *Network Programmer's Guide*).
-- [github.com/isoriano1968/hydra-amix](https://github.com/isoriano1968/hydra-amix) — its README's "License" section (driver source and build scripts only, no kernel binaries, "intended to be compiled against a licensed AMIX 2.1p2 installation").
+- [github.com/amigaux/hydra-amix](https://github.com/amigaux/hydra-amix) — its README's "License" section (driver source and build scripts only, no kernel binaries, "intended to be compiled against a licensed AMIX 2.1p2 installation").
 - [github.com/isoriano1968/gcc-cross-amix](https://github.com/isoriano1968/gcc-cross-amix), the original; the fork amix builds, [`amigaux/gcc-cross-amix`](https://github.com/amigaux/gcc-cross-amix) at the pin in amix `toolchain/gcc-cross-amix.pin` (`33ebadc`), its README's "The AMIX Tree" section (`AMIX_ROOT` = a checkout of `amigaux/amix-system` or a copy of your own installation); amix `docs/BUILDING.md` (`make tools`) (read 2026-11-20) ✅.
 - [amigaunix.com — networking](https://www.amigaunix.com/doku.php/networking) (community-reported resolver/DNS procedure).
 - The A4091-on-Amix project — networking investigation, 2026-06-07 (reproduced locally ✅): instrumented `/etc/rc2` per-script timing on Amix 2.1c under Amiberry; DNS-enabled boot **210 s → 29 s** after replacing the boot-time `ifconfig` hostnames with literal IPs. Source files: `/etc/rc2.d/S69inet`, `/etc/inet/network-config`, `/etc/inet/rc.inet` on the running system.
@@ -7650,7 +7650,7 @@ addresses are assigned by [AUTOCONFIG](#autoconfig) at reset ✅. See [hardware]
 - The native-chipset display path (Amix entry): research brief §21 (the screen manager's `DisplayScreen()`/`NewBitmap` chip-RAM bitmap on the native display) and [`amigaux/amix-z3660rtg`](https://github.com/amigaux/amix-z3660rtg) `docs/X-INSTALL-RTG.md` (the console login on the chipset screen; the stock `startx` on the native chipset); the stock `cdevsw[]` row 10 `screen` on the [major-number registry](../reference/major-number-registry.md)
 - The stock `kernel.c`: [`amigaux/amix-system`](https://github.com/amigaux/amix-system) `usr/sys/master.d/kernel.c` at `988b0f8`, the commit amix pins (read 2026-11-20).
 - The amigaux RTG stack: [`amigaux/amix`](https://github.com/amigaux/amix) `userland/packages/x11r6.3/README.md`, `kernel/drivers/va2000/README.md`, `kernel/drivers/z3660rtg/README.md` and `docs/WHATS-NEW.md` section 1.1.2 (read 2026-11-20).
-- Driver repos: [asokero/va2000-amix](https://github.com/asokero/va2000-amix), [asokero/xrtg-amix](https://github.com/asokero/xrtg-amix), [asokero/lszorro-amix](https://github.com/asokero/lszorro-amix), [isoriano1968/hydra-amix](https://github.com/isoriano1968/hydra-amix) — `autocon()`, RTG/`/dev/va2000`, DLPI/STREAMS, `elf2brel`, `m68k-cbm-sysv4`
+- Driver repos: [asokero/va2000-amix](https://github.com/asokero/va2000-amix), [asokero/xrtg-amix](https://github.com/asokero/xrtg-amix), [asokero/lszorro-amix](https://github.com/asokero/lszorro-amix), [amigaux/hydra-amix](https://github.com/amigaux/hydra-amix) — `autocon()`, RTG/`/dev/va2000`, DLPI/STREAMS, `elf2brel`, `m68k-cbm-sysv4`
 - [amigaunix.com](https://www.amigaunix.com/doku.php/home) — community-reported (🟡) details: `s5`-vs-UFS default rationale, `amixpkg` flakiness, AmixBP
 
 
@@ -9488,7 +9488,7 @@ The paper's end-to-end procedure ties the whole model together ✅. Full mechani
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference (the project's authoritative driver paper) — §5; `cdevsw`/`bdevsw` from `conf.h`; the `ls -l /dev` example; `par.c` worked driver and `par(7A)` man page (p.22).
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §5 (device-driver model), §4 (kernel architecture: monolithic, no loadable modules, `kernel.c` in source), §2 (SCSI ID hard-coding, Zorro II only).
 - `asokero/va2000-amix` repo (`io_init[]` / `cdevsw[]` slot 68 patches): <https://github.com/asokero/va2000-amix>
-- `isoriano1968/hydra-amix` repo (`hya` at `cdevsw` slot 47, `hydraopen`/`hydrawput`/`hydraintr`): <https://github.com/isoriano1968/hydra-amix>
+- `amigaux/hydra-amix` repo (`hya` at `cdevsw` slot 47, `hydraopen`/`hydrawput`/`hydraintr`): <https://github.com/amigaux/hydra-amix>
 - **The HBA/DMA driver contract** (the "real hardware" section) — **amix-z3660scsi** @ `2a463b8`: `a5af58a`
   (`sdcom` stack-lifetime → synchronous in-context *iterative* completion via a driver-owned FIFO +
   `completing` guard; a callout deferral read a dead-stack `cp->intr`), `908f40a` (spl6 mailbox bracket
@@ -11749,7 +11749,7 @@ status: draft
 
 A network driver in Amix is **not** a `read`/`write` character driver — it is a **STREAMS** driver. It registers a `streamtab` in its `cdevsw[]` slot (via the `d_str` field) instead of `nostr`, exposes a **DLPI** (Data Link Provider Interface) message interface through a `put` routine, and is linked into the IP stack with **`slink`** rather than by opening a device node directly ✅. (Amix is SVR4.0 and **predates `ifconfig … plumb`** — that mechanism does not exist here; see [Bringing the interface up](#bringing-the-interface-up-slink).) The kernel's STREAMS framework, not the syscall layer, drives it.
 
-This page walks the third driver kind using the **`isoriano1968/hydra-amix`** driver — a STREAMS/DLPI driver for the **Hydra AmigaNet** Zorro II Ethernet card (NE2000 / DP8390 chipset) — as the worked example ✅. For the conceptual contrast with block and character drivers see [The Amix device-driver model](driver-model.md); for the networking stack the driver feeds see [Networking](../how-it-works/networking.md). The deep dive on this specific card is the [Hydra DLPI case study](case-studies/hydra.md).
+This page walks the third driver kind using the **`amigaux/hydra-amix`** driver — a STREAMS/DLPI driver for the **Hydra AmigaNet** Zorro II Ethernet card (NE2000 / DP8390 chipset) — as the worked example ✅. For the conceptual contrast with block and character drivers see [The Amix device-driver model](driver-model.md); for the networking stack the driver feeds see [Networking](../how-it-works/networking.md). The deep dive on this specific card is the [Hydra DLPI case study](case-studies/hydra.md).
 
 Most of this page is **community-reported 🟡** (it derives from a modern hobby repo, not from the Ditto paper), with the STREAMS-as-a-third-kind framing itself being ✅ from the paper. Tags are marked per claim.
 
@@ -11784,7 +11784,7 @@ The Hydra driver installs into **`cdevsw` slot 47** under the short driver tag *
 
 The `cdevsw[47]` entry therefore has a real `streamtab` in `d_str` (whose write-side `put` procedure resolves to `hydrawput`), and `hydraopen` as its open routine. The interface name the kernel exposes is **`hya0`** (unit 0) 🟡.
 
-> **Note:** `cdevsw` slot 47 is what the brief and repo record for `hya` 🟡. When you add your own STREAMS driver, pick an unused major; see the [device list](../reference/device-list.md) for known assignments. A `master.d/kernel.c` (with `cdevsw`/`int2_tbl`/`init_tbl`) is now published in the [hydra-amix repo](https://github.com/isoriano1968/hydra-amix), so the wiring can be read directly 🟡 (whether it is the pristine original or a working copy is unconfirmed) — still confirm free slots against your own `/usr/sys`.
+> **Note:** `cdevsw` slot 47 is what the brief and repo record for `hya` 🟡. When you add your own STREAMS driver, pick an unused major; see the [device list](../reference/device-list.md) for known assignments. A `master.d/kernel.c` (with `cdevsw`/`int2_tbl`/`init_tbl`) is now published in the [hydra-amix repo](https://github.com/amigaux/hydra-amix), so the wiring can be read directly 🟡 (whether it is the pristine original or a working copy is unconfirmed) — still confirm free slots against your own `/usr/sys`.
 
 ## The card: Hydra AmigaNet (NE2000 / DP8390)
 
@@ -11955,9 +11955,9 @@ Putting it together — the STREAMS-specific deltas on top of the generic [add-a
 - **Stock sources, public** ✅ — the stock A2065 driver in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (`7cba961`): [`usr/sys/amiga/driver/aen/aen.c`](https://github.com/amigaux/amix-system/blob/7cba961/usr/sys/amiga/driver/aen/aen.c), [`usr/sys/amiga/driver/aen/aen.h`](https://github.com/amigaux/amix-system/blob/7cba961/usr/sys/amiga/driver/aen/aen.h), [`usr/sys/amiga/driver/aen/lance.h`](https://github.com/amigaux/amix-system/blob/7cba961/usr/sys/amiga/driver/aen/lance.h).
 - The **`aen` DLPI measurements** (first-party record, 2026-10-30) ✅ (🟡/🔴 where tagged) — the amix `userland/base` DLPI probe on the emulated 2.1c bench image (A3000, 68030, A2065 as `/dev/aen0`, IP already linked on it) against a one-client test DHCP server on the host bridge, eight runs over two boots, plus `/dev/aen1` open tests; the probe, the test server and the write-up are in [`amigaux/amix`](https://github.com/amigaux/amix) `userland/base/docs/dhcp-probe.md` and `userland/base/dhcpc/probe/` (`8ee48af`). The silent `DL_ATTACH_REQ` and the state left by `aenclose` agree with the stock driver source (`aen.c`: `aenproto`, `aenopen`, `aenclose`).
 
-- [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`isoriano1968/hydra-amix`: `cdevsw` slot 47 `hya`, `hydraopen`/`hydrawput`/`hydraintr`/`setup_ne2000`, DLPI `DL_INFO_REQ`/`DL_BIND_REQ`/`DL_UNITDATA_REQ`, three-method autoconfig detect (autocon/bootinfo + Zorro II I/O-slot + memory probe; A2065 fallback removed), init split (boot `init_tbl`/`hydrainit` probe + full init on open), mirrors `aen/` LANCE, **native** `make`/`make force` build with GCC 2.7.2.3 (the brief's "from amigaunix.com" attribution is 🔴, unsourced — see toolchain.md), `slink` bring-up (no `ifconfig plumb`), Hydra rev 1.2a / AutoConfig `0x08490001` / DP8390 at `base+0xffe1` / MAC PROM `base+0xffc0` step-2 / 16 KB SRAM / 10Base2 + 10BaseT, the `hya` tool), §5 (STREAMS as a third driver kind, `cdevsw` `d_str`/`nostr`, `int2_tbl[]`, naming convention), §11 (networking: STREAMS TCP/IP, `aen0`), §7 (toolchain: native GCC 2.7.2.3, `m68k-cbm-sysv4` triple; cross-toolchain via `gcc-cross-amix`), §13 (cross-toolchain now public via `gcc-cross-amix`; native on-box still simplest).
+- [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`amigaux/hydra-amix`: `cdevsw` slot 47 `hya`, `hydraopen`/`hydrawput`/`hydraintr`/`setup_ne2000`, DLPI `DL_INFO_REQ`/`DL_BIND_REQ`/`DL_UNITDATA_REQ`, three-method autoconfig detect (autocon/bootinfo + Zorro II I/O-slot + memory probe; A2065 fallback removed), init split (boot `init_tbl`/`hydrainit` probe + full init on open), mirrors `aen/` LANCE, **native** `make`/`make force` build with GCC 2.7.2.3 (the brief's "from amigaunix.com" attribution is 🔴, unsourced — see toolchain.md), `slink` bring-up (no `ifconfig plumb`), Hydra rev 1.2a / AutoConfig `0x08490001` / DP8390 at `base+0xffe1` / MAC PROM `base+0xffc0` step-2 / 16 KB SRAM / 10Base2 + 10BaseT, the `hya` tool), §5 (STREAMS as a third driver kind, `cdevsw` `d_str`/`nostr`, `int2_tbl[]`, naming convention), §11 (networking: STREAMS TCP/IP, `aen0`), §7 (toolchain: native GCC 2.7.2.3, `m68k-cbm-sysv4` triple; cross-toolchain via `gcc-cross-amix`), §13 (cross-toolchain now public via `gcc-cross-amix`; native on-box still simplest).
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference — §5 of the brief (STREAMS = special char driver with a `streamtab`; `int2_tbl[]`; entry-point prefix convention).
-- `isoriano1968/hydra-amix` repo: <https://github.com/isoriano1968/hydra-amix>
+- `amigaux/hydra-amix` repo: <https://github.com/amigaux/hydra-amix>
 - amigaunix.com — historical and end-user reference: <https://www.amigaunix.com/doku.php/home>
 - [`amigaux/amix`](https://github.com/amigaux/amix) `toolchain/gcc-cross-amix.pin`, `toolchain/README.md` (the sysroot is the `usr/` tree of `amigaux/amix-system`), `system/amix-system.pin` and `docs/BUILDING.md` (`make tools`), read 2026-11-20 ✅.
 
@@ -12239,7 +12239,7 @@ the binary or its root/swap stamped to card 1 instead.
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §2 (stock drivers Zorro II only — the old "no Zorro III mapping" wording corrected by this page; supported expansion), §3 (AUTOCONFIG assigns Zorro II addresses at reset; `autocon()` consumed by the kernel), §5 (`autocon(product_id, dev, &board, &dummy)` 🟡 repo-confirmed — superseded by the stock signature above; driver API surface), §6 (lszorro mechanism, ranges, nibble encoding, ID database; VA2000 and Hydra AutoConfig IDs).
 - `asokero/lszorro-amix` repo — `/dev/mem` `mmap()` scan, `0x80`-byte windows, I/O `0xE90000`–`0xEFFFFF` / mem `0x200000`–`0x9FFFFF`, AutoConfig nibble decode, 461-entry ID DB, register-only fingerprinting: <https://github.com/asokero/lszorro-amix>
 - `asokero/va2000-amix` repo — VA2000 AutoConfig mfr `0x6D6E` product `0x01`, 4 MB Zorro II window, `autocon()` usage: <https://github.com/asokero/va2000-amix>
-- `isoriano1968/hydra-amix` repo — Hydra AutoConfig ID `0x08490001` (2121/1), `autocon()` plus three-way detect: <https://github.com/isoriano1968/hydra-amix>
+- `amigaux/hydra-amix` repo — Hydra AutoConfig ID `0x08490001` (2121/1), `autocon()` plus three-way detect: <https://github.com/amigaux/hydra-amix>
 - The A4091-on-Amix project, formerly amix-a4091, now <https://github.com/amigaux/amix/tree/master/kernel/drivers/a4091> (amigaux/amix `kernel/drivers/a4091`) — README, `CHANGELOG.md` (dated entries; reproduced locally ✅: Zorro III above the identity map, `sptalloc()`, phantom-A3000, chipset-gated WD33C93 detection), `docs/A4000T-ONBOARD-710.md`, and `src/`/`tools/`.
 - `src/kernel-patches/support.c.patch` — the `autocon()` diff with the chipset-gated WD33C93 auto-detection replacing the phantom-A3000 special case (A4091 product id `0x02020054`). The TT-register constants `tt0=0x003F0143` / `tt1=0x807F0143` read from `amiga/ml/ttrap.s` are **not** what the running kernel uses — see [the note above](#the-identity-map).
 - The stock `autocon()` signature ✅ — the stock Amix 2.1 kernel source `amiga/kernel/support.c` (the file `support.c.patch` applies to), read first-party: `autocon(pc, index, bp, np)`, `long pc; int index; long *bp; long *np;`, `*bp = cd_BoardAddr`, `*np = cd_BoardSize`, `index` counting matching boards; the caller in stock `amiga/alien/sd.c` `init()`.
@@ -13276,7 +13276,7 @@ The patch disk uses a related (but distinct) self-extracting mechanism — a 1 K
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §7 (Toolchain & packaging), §6 (modern driver repos — Hydra **native** build, GCC 2.7.2.3 — the brief's "from amigaunix.com" attribution is 🔴, unsourced), §11 (userland shells), and §13 (open gaps #1, #3).
 - Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference (kernel build flow; `rdbunix` historical name).
 - The **stock native compiler**, measured on a stock Amix 2.1 install (2026-09-15/16) ✅: `gcc --version` prints `GNU GCC version 1.40.5 (68k, SGS/AT&T syntax)` (`/usr/public/bin/gcc`, `/usr/sys/Makefile` `CC = gcc`); it alone has `-fpcrel` and it rejects `-fno-builtin`. No copy of a native GCC 2.7.2.3 package or source for the "amigaunix.com pkg" attribution has been found — hence 🔴 on that attribution.
-- `isoriano1968/hydra-amix` repo (the **native** `make` / `make force` build, `CFLAGS="-O -D_KERNEL -DSVR40 -DSVR4"`, `elf2brel` in `boot/`, native GCC 2.7.2.3 — origin unsourced 🔴, not an amigaunix.com pkg as far as any source shows): <https://github.com/isoriano1968/hydra-amix>
+- `amigaux/hydra-amix` repo (the **native** `make` / `make force` build, `CFLAGS="-O -D_KERNEL -DSVR40 -DSVR4"`, `elf2brel` in `boot/`, native GCC 2.7.2.3 — origin unsourced 🔴, not an amigaunix.com pkg as far as any source shows): <https://github.com/amigaux/hydra-amix>
 - `isoriano1968/gcc-cross-amix` repo (the Linux-hosted cross-toolchain: `Makefile` + `amix-gcc-wrapper.sh`; binutils 2.8.1 + GCC 2.7.2.3, target `m68k-cbm-sysv4`, user-supplied sysroot; `make all`/`test-hello`/`test-random`; C works, C++ WIP): <https://github.com/isoriano1968/gcc-cross-amix>
 - `asokero/va2000-amix` repo (native `cc va2000.c`; pre-POSIX `/bin/sh` gotchas — no `$(...)`, no `grep -q`): <https://github.com/asokero/va2000-amix>
 - `amix_21_root.adf` analysis via `tools/inspect-adf.sh` (install uses `amixpkg`/`cpio`/`dd` from tape).
@@ -14488,7 +14488,7 @@ status: draft
 
 # Case Study: hydra-amix
 
-[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
+[`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix), Ignacio Soriano's driver with its history kept (the original `isoriano1968/hydra-amix` URL no longer resolves, 2026-11-22), is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
 
 This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The repo ships driver source and build scripts, no binaries; it builds against the stock Amix headers and kernel objects, which are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) ✅.
 
@@ -14663,9 +14663,9 @@ If you are writing another NE2000/DP8390-class or Zorro II network driver for Am
 
 ## Sources
 
-- [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) — repo README and source (driver entry points, AutoConfig ID `0x08490001`, register offsets, the three-method `hydraautoconfig`, `slink` plumbing, native `make`/`make force` build, the `hya` tool, and the known-issues list). ✅
+- [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix) — repo README and source (driver entry points, AutoConfig ID `0x08490001`, register offsets, the three-method `hydraautoconfig`, `slink` plumbing, native `make`/`make force` build, the `hya` tool, and the known-issues list). ✅
 - The **2026-06 real-hardware milestone** — commit `3147725` "Update Hydra AMIX driver": README "Current Status" (ARP + ICMP ping local & external, RX/TX LEDs, "believed to be the first working AMIX network driver"), the `ETH_MINFRAME` RX fix (`hydra.h`, `hydra.c` `pktsize < ETH_MINFRAME` check) + the broader RX/init hardening (`NIC_DELAY`, RX-ring guards, NIC-init overhaul, bounded RAM helpers), the register-6/`TBCR1` trap guard, and `hya/hydra_test.c` + the `HYDRA_GET_STATUS` / `HYDRA_IOCTL_TEST` ioctls in `hydrauser.h`. ✅ / 🟡 (real-hardware verification is the upstream author's first-party report)
-- [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`isoriano1968/hydra-amix` case-study facts). ✅
+- [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`amigaux/hydra-amix` case-study facts). ✅
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §11 (networking: SVR4 STREAMS TCP/IP, `aen0`) and §5 (driver model: `cdevsw`, STREAMS, `int2_tbl[]`). ✅
 - amix `toolchain/gcc-cross-amix.pin` (the `amigaux/gcc-cross-amix` fork at `33ebadc`) and `README.md` (`make tools`), read 2026-11-20. ✅
 - [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (the stock headers and kernel objects, at `988b0f8`) and [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files), read 2026-11-22. ✅
@@ -17116,7 +17116,7 @@ Expected SHA-256: `0d8af1c06b524411cc43d33c4a156afe6216ec895f50188747d0f3a6bed65
 
 - `amix_21_boot.adf` analysis via [`tools/inspect-adf.sh`](https://github.com/amigaux/grimoire/blob/master/tools/inspect-adf.sh) — bootblock hex dump, `DOS\0` magic + checksum, bootstrap/kernel strings, `xdftool` "Invalid Root Block @880", binwalk false-positive "JBOOT" hits (reproduced locally; SHA-256 `0d8af1c0…65272`, see `sources/CHECKSUMS.txt`).
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §3 ("What the real boot.adf contains") and §10 ("boot.adf").
-- **Commodore boot source** (`infoblock.h`, `makeiblk.c`, `chksum.c`, `boot1.c`/`boot2.c`, `decompress.c`; Copyright 1991 CBM), published 2026-06 in the [hydra-amix repo](https://github.com/isoriano1968/hydra-amix) — confirms the IBLK `struct infoblock` fields and the SVR4-`sum` checksum. The same files are now public in amigaux/amix-system (above), under Amiga Corporation's 2026-09-23 approval.
+- **Commodore boot source** (`infoblock.h`, `makeiblk.c`, `chksum.c`, `boot1.c`/`boot2.c`, `decompress.c`; Copyright 1991 CBM), published 2026-06 in the [hydra-amix repo](https://github.com/amigaux/hydra-amix/tree/dcb7d24) (tree at `dcb7d24`) — confirms the IBLK `struct infoblock` fields and the SVR4-`sum` checksum. The same files are now public in amigaux/amix-system (above), under Amiga Corporation's 2026-09-23 approval.
 - amigaunix.com Downloads (image source): <https://www.amigaunix.com/doku.php/downloads>
 - Internet Archive, *Commodore Amiga Operating Systems — AMIX*: <https://archive.org/details/commodore-amiga-operating-systems-amix>
 
@@ -17802,7 +17802,7 @@ block tagged **`IBLK`** at offset `0x2600`.
 
 > **Now confirmed against the Commodore boot source.** A slice of the Amix `/usr/sys` tree —
 > including `amiga/boot/infoblock.h`, `makeiblk.c`, `chksum.c`, and the runtime bootstraps
-> `boot1.c`/`boot2.c` — was published in the [hydra-amix repo](https://github.com/isoriano1968/hydra-amix)
+> `boot1.c`/`boot2.c` — was published in the [hydra-amix repo](https://github.com/amigaux/hydra-amix/tree/dcb7d24)
 > in 2026-06. It matches this black-box RE exactly, and fills in the details below (field names,
 > the 512-byte struct, the `ib_bind` field, and the precise checksum). ✅
 
@@ -17879,7 +17879,7 @@ see [Adding Drivers to a Custom Boot Disk](adding-drivers-to-boot-disk.md).
   LZW decompression, capstone M68K disassembly; round-trip via `tools/extract-kernel.sh` +
   `tools/build-bootfloppy.sh`. Recorded in the research brief §3, §10, §13 — [`../../sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md).
 - **Commodore boot source** (`Copyright 1991, CBM`), published 2026-06 in the
-  [hydra-amix repo](https://github.com/isoriano1968/hydra-amix) `usr/sys/amiga/boot/`: `infoblock.h`
+  [hydra-amix repo](https://github.com/amigaux/hydra-amix/tree/dcb7d24) @ `dcb7d24` `usr/sys/amiga/boot/`: `infoblock.h`
   (the `struct infoblock` / IBLK fields), `makeiblk.c` + `chksum.c` (the SVR4-`sum` checksum and how the
   IBLK is built), `boot1.c`/`boot2.c` (the runtime bootstrap consuming `ib_size`/`ib_fullsize`/`ib_chksum`/`ib_bind`
   and the overrun/checksum guards), and `decompress.c` (the LZW decoder + `rmask[]` table). These confirm
@@ -18190,7 +18190,7 @@ If you boot-test a rebuilt floppy, or pin the checksum, please contribute the re
   [`tools/build-custom-bootdisk.sh`](https://github.com/amigaux/grimoire/blob/master/tools/build-custom-bootdisk.sh).
 - VA2000 / Hydra driver-install procedures — research brief §6; repos
   [`github.com/asokero/va2000-amix`](https://github.com/asokero/va2000-amix),
-  [`github.com/isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix).
+  [`github.com/amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix).
 - Install media (user-supplied): [amigaunix.com](https://www.amigaunix.com/doku.php/downloads) ·
   [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
 - amigaux install media — amix [`media/README.md`](https://github.com/amigaux/amix/blob/master/media/README.md)
@@ -18722,7 +18722,7 @@ you are realistically going to meet today.
   — `rdbunix` kernel-image name and the "Adding a device driver" build step.
 - The modern driver repos for the `relocunix` name and `make bootpart KERNEL=relocunix`:
   [asokero/va2000-amix](https://github.com/asokero/va2000-amix),
-  [isoriano1968/hydra-amix](https://github.com/isoriano1968/hydra-amix).
+  [amigaux/hydra-amix](https://github.com/amigaux/hydra-amix).
 - Install media and historical/version pages: [amigaunix.com](https://www.amigaunix.com/doku.php/home);
   installers on [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
 - The disputed "2.1c, 1994" listing originates from the Gunkies wiki; the "2.2" string has no primary
@@ -18760,7 +18760,7 @@ The four stock entries below come from the `ls -l /dev` excerpt in the Ditto dri
 | `/dev/fd0` | block | **16** | — | Floppy disk driver | ✅ |
 | `/dev/dsk/c0d0s1` | block | **18** | encoded (see below) | SCSI hard-disk driver | ✅ |
 | `/dev/va2000` | char | **68** | 0 | MNT VA2000 RTG framebuffer (`va2000` module, the project's fork `amigaux/va2000-amix`; from `asokero/va2000-amix`) | ✅ |
-| `/dev/<hya>` | char | **47** | — | Hydra AmigaNet STREAMS/DLPI driver, tag `hya` (`isoriano1968/hydra-amix`) | ✅ |
+| `/dev/<hya>` | char | **47** | — | Hydra AmigaNet STREAMS/DLPI driver, tag `hya` (`amigaux/hydra-amix`) | ✅ |
 | `/dev/zen0` | char | **51** | 0 | Z3660 onboard-ethernet STREAMS/DLPI driver, tag `zen` (`kernel/drivers/z3660eth` in amigaux/amix) — renumbered from 48 on 2026-07-30; 51 verified on real hardware 2026-09-09 | ✅ |
 | `/dev/zz9000` | char | **49** | 0 | MNT ZZ9000 / Z3660 RTG framebuffer (`z3660rtg` module, the project's fork `amigaux/amix-z3660rtg`; from `isoriano1968/zz9000-amix`); `/dev/zz9001` for a ZZ9000 beside a Z3660 | ✅ |
 
@@ -18985,7 +18985,7 @@ On a running system, list the device nodes and read their major/minor with `ls -
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §2 (supported machines & expansion cards, Zorro II only, SCSI ID 6 / tape ID 4), §6 (va2000 char 68, hydra char 47/`hya`, AutoConfig IDs).
 - `amix_21_root.adf` analysis via `tools/inspect-adf.sh` (`/dev/rmt/4h`, `BPART=/dev/dsk/c${SCSI}d0s${BOOTPART}`).
 - The shipped modules, [`amigaux/amix`](https://github.com/amigaux/amix) @ `a2102e1c`, read 2026-11-20 ✅: `kernel/dlm/abi/registry/majors` (c 48, 49, 51–56, 68; b 20), `kernel/drivers/README.md`, `kernel/drivers/{va2000,z3660rtg}/README.md` and their pins, `kernel/drivers/va2000/pkg/pkginfo.k46` (the package ships `/dev/va2000`), `media/docs/releases/1.1.2.md` (va2000 1.1.0-2, z3660rtg 1.1.2-3 with a ZZ9000 in Zorro II or Zorro III, X11R6.3 6.3-11 with `Xrtg` and `Xzz9000`/`X` as links).
-- Driver repos: [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix), [`asokero/lszorro-amix`](https://github.com/asokero/lszorro-amix), [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix).
+- Driver repos: [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix), [`asokero/lszorro-amix`](https://github.com/asokero/lszorro-amix), [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix).
 - [`isoriano1968/zz9000-amix`](https://github.com/isoriano1968/zz9000-amix) @ `75e2449` (brief §21) — `/dev/zz9000` char major 49 minor 0, Zorro II product 3 (`0x6d6e0003`) only, the author's-tree major assignments (47 hydra / 48 random / 49 zz9000 / 50 sad) behind the collision note. See [the zz9000 case study](../drivers/case-studies/zz9000.md).
 - [amigaunix.com](https://www.amigaunix.com/doku.php/home) — A2232, requirements, networking pages (community-reported items: GVP Series II, Ariadne, Gateway! graphics cards).
 - The A4091-on-Amix project — `NOTES.md` §3, §8, §12–§15 (lab notebook, reproduced locally ✅) and `src/`/`tools/`. The minor decode (`sdunit`/`sdcard`/`sdpart`, `SDCARDS`), block major 18 / char major 40, and `dev_t = (major<<18)|minor` are verified against `amiga/alien/sd.h`; the `/dev/scsi` char major 11 `gsioctl` path against `src/gsio.c`.
@@ -19033,7 +19033,7 @@ driver has done this, and doing so changes `cdevcnt`, which other code reads. Tr
 ceiling.
 
 Transcribed byte-exact from `usr/sys/master.d/kernel.c` in two independent trees ✅: the published
-`isoriano1968/hydra-amix` tree @ `dcb7d24`, and this project's own relink tree. A full `diff`
+`amigaux/hydra-amix` tree @ `dcb7d24`, and this project's own relink tree. A full `diff`
 between the two shows **five hunks, all of them hydra** — so both trees agree on every other row ✅.
 
 | Major | Occupant | Class | Status |
@@ -19297,7 +19297,7 @@ friendliest pattern for a shared kernel and the one this project recommends.
 - **Stock sources, public** ✅ — the stock RAM disk in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (`7cba961`): [`usr/sys/amiga/driver/ram.c`](https://github.com/amigaux/amix-system/blob/7cba961/usr/sys/amiga/driver/ram.c).
 
 - `usr/sys/master.d/kernel.c` — `cdevsw[]` (rows 0–69) and `bdevsw[]` (rows 0–31) read byte-exact
-  from two independent trees: [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix)
+  from two independent trees: [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix/tree/dcb7d24)
   @ `dcb7d24`, and this project's relink tree. A full diff between them shows five hunks, all hydra.
 - `usr/sys/master.d/filesys.c` — `vfssw[]` rows, read from this project's staged tree with `cdfs`
   appended.
@@ -19330,7 +19330,7 @@ friendliest pattern for a shared kernel and the one this project recommends.
 - [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix) @ `fec1c68` — `KERNEL_CHANGES.md`
   (`cdevsw` slot 68, `io_init[]` entry, `mknod /dev/va2000 c 68 0`), `install-va2000-driver.sh`
   (the `/*68*/` literal-match patcher), `src/va2000.c` (`VA2000_PRODUCT = 0x6D6E0001`).
-- [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) @ `dcb7d24` — `README.md`
+- [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix/tree/dcb7d24) @ `dcb7d24` — `README.md`
   (char 47, tag `hya`, `mknod /dev/hya0 c 47 0`, AutoConfig `0x08490001`).
 - This project's driver manifests in [`amigaux/amix`](https://github.com/amigaux/amix) — `kernel/drivers/z3660eth/driver.conf` (`net z3660eth … 51 zen` (48 until 2026-07-30)),
   `kernel/drivers/z3660scsi/driver.conf` (`0x144B0001 z3660queue`), `kernel/drivers/a4091/driver.conf`
@@ -19722,7 +19722,7 @@ Measured on the stock 2.1c install (emulated 68030), 2026-10-30.
   procedure (`/usr/sys` → `make` → `mknod` → reboot), `cdevsw`/`bdevsw`, `rdbunix`.
 - `asokero/va2000-amix` repo — `rm -f amiga/config/unix.o master.d/exp unix`, `cp relocunix /stand`,
   `make bootpart KERNEL=relocunix`, `mknod /dev/va2000 c 68 0`, pre-POSIX `/bin/sh` note.
-- `isoriano1968/hydra-amix` repo — `slink addaen /dev/hya0 hya0`, native `make` / `make force`, `mknod /dev/hya0 c 47 0`, STREAMS `cdevsw` slot 47.
+- `amigaux/hydra-amix` repo — `slink addaen /dev/hya0 hya0`, native `make` / `make force`, `mknod /dev/hya0 c 47 0`, STREAMS `cdevsw` slot 47.
 - SVR4 `grep` has no `\|` alternation and no `grep -w` (a multi-pattern grep silently matches nothing and exits 1), root-caused on a real A4000 + Z3660 (first-party record, 2026-07-12) ✅.
 - `grep -v 'a\|b'` passing every line (first-party record, 2026-10-31) ✅ — the amix `userland/base` DHCP-client soak on the emulated 2.1c bench image (stock userland): `grep -v` with a three-way `\|` pattern over a 239-line log printed all 239 lines, the lines it was meant to drop among them.
 - The **amix-cdfs** project @ `31e8c3b` (`6f727b1`+`d3beca7`, `platform/amix/mount.c`) — the `/usr/lib/fs/<fstype>/mount` helper requirement, `/etc/mnttab` being userland-maintained (`O_APPEND`), and `umount(1M)` matching by the *special* field (so a device-less fs records its mount point there), measured on a real A4000 + Z3660 + stock-kernel precedent (`/proc`, `/dev/fd`), 2026-07-13 ✅. See [the driver model](../drivers/driver-model.md#writing-an-in-kernel-filesystem-the-svr4-vfs_mount-contract).
@@ -19821,7 +19821,7 @@ sources rather than committing them).
 | <https://github.com/asokero/va2000-amix> | ✅ Char framebuffer driver for the MNT VA2000 RTG card (`/dev/va2000`, char major 68) | [va2000](../drivers/case-studies/va2000.md) |
 | <https://github.com/asokero/xrtg-amix> | ✅ X11R5 server (`Xrtg`) for the VA2000 (needs the va2000 driver) | [xrtg](../drivers/case-studies/xrtg.md) |
 | <https://github.com/asokero/lszorro-amix> | ✅ Userspace `lspci`-style Zorro II scanner | [lszorro](../drivers/case-studies/lszorro.md) |
-| <https://github.com/isoriano1968/hydra-amix> | ✅ STREAMS/DLPI network driver for the Hydra AmigaNet card (`cdevsw` slot 47, `hya`); now also carries a slice of the Amix `/usr/sys` kernel + boot source tree. **2026-06: verified on real hardware** (ARP + ICMP ping) — "believed to be the first working Amix net driver for the card" 🟡 | [hydra](../drivers/case-studies/hydra.md) |
+| <https://github.com/amigaux/hydra-amix> | ✅ STREAMS/DLPI network driver for the Hydra AmigaNet card (`cdevsw` slot 47, `hya`); up to `dcb7d24` it also carried a slice of the Amix `/usr/sys` kernel + boot source tree; the current tree keeps the driver only, with its stock-file edits as a patch. **2026-06: verified on real hardware** (ARP + ICMP ping) — "believed to be the first working Amix net driver for the card" 🟡 | [hydra](../drivers/case-studies/hydra.md) |
 | <https://github.com/isoriano1968/gcc-cross-amix> | ✅ Linux-hosted **cross-toolchain** bootstrap for `m68k-cbm-sysv4` (`Makefile` + wrapper; binutils 2.8.1 + GCC 2.7.2.3; user-supplied Amix sysroot). C works (a dynamically-linked Amix exe runs on real hardware); C++ WIP 🟡 | [toolchain](../drivers/toolchain.md) |
 | <https://github.com/isoriano1968/zz9000-amix> | ✅ Kernel framebuffer driver for the MNT **ZZ9000** (Zorro II product 3; `/dev/zz9000`, char major 49) with mode setting, mmap, and a late-activated ANSI framebuffer console (2026-07) | [zz9000](../drivers/case-studies/zz9000.md) |
 | <https://github.com/isoriano1968/x11r6.3-amix> | ✅ **X11R6.3 port** (`Xzz9000` server over `/dev/zz9000`); card-generic `hw/amix/rtg/` DDX layer; documents the native Amix shared-library ABI (`ld -G -h` + `.sa` stubs) (2026-07) | [x11r6.3](../drivers/case-studies/x11r63-zz9000.md) |
@@ -20017,7 +20017,7 @@ so a reader (human or agent) can resolve and reproduce them:
   (and `tools/unpack-root.sh`).
 - The four driver repos: <https://github.com/asokero/va2000-amix>,
   <https://github.com/asokero/xrtg-amix>, <https://github.com/asokero/lszorro-amix>,
-  <https://github.com/isoriano1968/hydra-amix>.
+  <https://github.com/amigaux/hydra-amix>.
 - AT&T SVR4 *DDI/DKI Reference Manual*, *Streams Programmer's Guide*, *Network Programmer's Guide*.
 - Commodore manuals on archive.org: *Installing / Using / Learning Amiga UNIX* (1990) —
   <https://archive.org/details/commodore-amiga-operating-systems-amix>; amigaunix.com *V2.1 Addendum* PDF.

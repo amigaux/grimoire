@@ -296,7 +296,7 @@ If you boot-test a rebuilt floppy, or pin the checksum, please contribute the re
   [`tools/build-custom-bootdisk.sh`](https://github.com/amigaux/grimoire/blob/master/tools/build-custom-bootdisk.sh).
 - VA2000 / Hydra driver-install procedures — research brief §6; repos
   [`github.com/asokero/va2000-amix`](https://github.com/asokero/va2000-amix),
-  [`github.com/isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix).
+  [`github.com/amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix).
 - Install media (user-supplied): [amigaunix.com](https://www.amigaunix.com/doku.php/downloads) ·
   [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
 - amigaux install media — amix [`media/README.md`](https://github.com/amigaux/amix/blob/master/media/README.md)

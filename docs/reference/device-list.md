@@ -23,7 +23,7 @@ The four stock entries below come from the `ls -l /dev` excerpt in the Ditto dri
 | `/dev/fd0` | block | **16** | — | Floppy disk driver | ✅ |
 | `/dev/dsk/c0d0s1` | block | **18** | encoded (see below) | SCSI hard-disk driver | ✅ |
 | `/dev/va2000` | char | **68** | 0 | MNT VA2000 RTG framebuffer (`va2000` module, the project's fork `amigaux/va2000-amix`; from `asokero/va2000-amix`) | ✅ |
-| `/dev/<hya>` | char | **47** | — | Hydra AmigaNet STREAMS/DLPI driver, tag `hya` (`isoriano1968/hydra-amix`) | ✅ |
+| `/dev/<hya>` | char | **47** | — | Hydra AmigaNet STREAMS/DLPI driver, tag `hya` (`amigaux/hydra-amix`) | ✅ |
 | `/dev/zen0` | char | **51** | 0 | Z3660 onboard-ethernet STREAMS/DLPI driver, tag `zen` (`kernel/drivers/z3660eth` in amigaux/amix) — renumbered from 48 on 2026-07-30; 51 verified on real hardware 2026-09-09 | ✅ |
 | `/dev/zz9000` | char | **49** | 0 | MNT ZZ9000 / Z3660 RTG framebuffer (`z3660rtg` module, the project's fork `amigaux/amix-z3660rtg`; from `isoriano1968/zz9000-amix`); `/dev/zz9001` for a ZZ9000 beside a Z3660 | ✅ |
 
@@ -248,7 +248,7 @@ On a running system, list the device nodes and read their major/minor with `ls -
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §2 (supported machines & expansion cards, Zorro II only, SCSI ID 6 / tape ID 4), §6 (va2000 char 68, hydra char 47/`hya`, AutoConfig IDs).
 - `amix_21_root.adf` analysis via `tools/inspect-adf.sh` (`/dev/rmt/4h`, `BPART=/dev/dsk/c${SCSI}d0s${BOOTPART}`).
 - The shipped modules, [`amigaux/amix`](https://github.com/amigaux/amix) @ `a2102e1c`, read 2026-11-20 ✅: `kernel/dlm/abi/registry/majors` (c 48, 49, 51–56, 68; b 20), `kernel/drivers/README.md`, `kernel/drivers/{va2000,z3660rtg}/README.md` and their pins, `kernel/drivers/va2000/pkg/pkginfo.k46` (the package ships `/dev/va2000`), `media/docs/releases/1.1.2.md` (va2000 1.1.0-2, z3660rtg 1.1.2-3 with a ZZ9000 in Zorro II or Zorro III, X11R6.3 6.3-11 with `Xrtg` and `Xzz9000`/`X` as links).
-- Driver repos: [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix), [`asokero/lszorro-amix`](https://github.com/asokero/lszorro-amix), [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix).
+- Driver repos: [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix), [`asokero/lszorro-amix`](https://github.com/asokero/lszorro-amix), [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix).
 - [`isoriano1968/zz9000-amix`](https://github.com/isoriano1968/zz9000-amix) @ `75e2449` (brief §21) — `/dev/zz9000` char major 49 minor 0, Zorro II product 3 (`0x6d6e0003`) only, the author's-tree major assignments (47 hydra / 48 random / 49 zz9000 / 50 sad) behind the collision note. See [the zz9000 case study](../drivers/case-studies/zz9000.md).
 - [amigaunix.com](https://www.amigaunix.com/doku.php/home) — A2232, requirements, networking pages (community-reported items: GVP Series II, Ariadne, Gateway! graphics cards).
 - The A4091-on-Amix project — `NOTES.md` §3, §8, §12–§15 (lab notebook, reproduced locally ✅) and `src/`/`tools/`. The minor decode (`sdunit`/`sdcard`/`sdpart`, `SDCARDS`), block major 18 / char major 40, and `dev_t = (major<<18)|minor` are verified against `amiga/alien/sd.h`; the `/dev/scsi` char major 11 `gsioctl` path against `src/gsio.c`.

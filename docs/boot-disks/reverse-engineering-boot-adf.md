@@ -117,7 +117,7 @@ block tagged **`IBLK`** at offset `0x2600`.
 
 > **Now confirmed against the Commodore boot source.** A slice of the Amix `/usr/sys` tree —
 > including `amiga/boot/infoblock.h`, `makeiblk.c`, `chksum.c`, and the runtime bootstraps
-> `boot1.c`/`boot2.c` — was published in the [hydra-amix repo](https://github.com/isoriano1968/hydra-amix)
+> `boot1.c`/`boot2.c` — was published in the [hydra-amix repo](https://github.com/amigaux/hydra-amix/tree/dcb7d24)
 > in 2026-06. It matches this black-box RE exactly, and fills in the details below (field names,
 > the 512-byte struct, the `ib_bind` field, and the precise checksum). ✅
 
@@ -194,7 +194,7 @@ see [Adding Drivers to a Custom Boot Disk](adding-drivers-to-boot-disk.md).
   LZW decompression, capstone M68K disassembly; round-trip via `tools/extract-kernel.sh` +
   `tools/build-bootfloppy.sh`. Recorded in the research brief §3, §10, §13 — [`../../sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md).
 - **Commodore boot source** (`Copyright 1991, CBM`), published 2026-06 in the
-  [hydra-amix repo](https://github.com/isoriano1968/hydra-amix) `usr/sys/amiga/boot/`: `infoblock.h`
+  [hydra-amix repo](https://github.com/amigaux/hydra-amix/tree/dcb7d24) @ `dcb7d24` `usr/sys/amiga/boot/`: `infoblock.h`
   (the `struct infoblock` / IBLK fields), `makeiblk.c` + `chksum.c` (the SVR4-`sum` checksum and how the
   IBLK is built), `boot1.c`/`boot2.c` (the runtime bootstrap consuming `ib_size`/`ib_fullsize`/`ib_chksum`/`ib_bind`
   and the overrun/checksum guards), and `decompress.c` (the LZW decoder + `rmask[]` table). These confirm

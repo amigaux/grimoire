@@ -83,7 +83,7 @@ sources rather than committing them).
 | <https://github.com/asokero/va2000-amix> | ✅ Char framebuffer driver for the MNT VA2000 RTG card (`/dev/va2000`, char major 68) | [va2000](../drivers/case-studies/va2000.md) |
 | <https://github.com/asokero/xrtg-amix> | ✅ X11R5 server (`Xrtg`) for the VA2000 (needs the va2000 driver) | [xrtg](../drivers/case-studies/xrtg.md) |
 | <https://github.com/asokero/lszorro-amix> | ✅ Userspace `lspci`-style Zorro II scanner | [lszorro](../drivers/case-studies/lszorro.md) |
-| <https://github.com/isoriano1968/hydra-amix> | ✅ STREAMS/DLPI network driver for the Hydra AmigaNet card (`cdevsw` slot 47, `hya`); now also carries a slice of the Amix `/usr/sys` kernel + boot source tree. **2026-06: verified on real hardware** (ARP + ICMP ping) — "believed to be the first working Amix net driver for the card" 🟡 | [hydra](../drivers/case-studies/hydra.md) |
+| <https://github.com/amigaux/hydra-amix> | ✅ STREAMS/DLPI network driver for the Hydra AmigaNet card (`cdevsw` slot 47, `hya`); up to `dcb7d24` it also carried a slice of the Amix `/usr/sys` kernel + boot source tree; the current tree keeps the driver only, with its stock-file edits as a patch. **2026-06: verified on real hardware** (ARP + ICMP ping) — "believed to be the first working Amix net driver for the card" 🟡 | [hydra](../drivers/case-studies/hydra.md) |
 | <https://github.com/isoriano1968/gcc-cross-amix> | ✅ Linux-hosted **cross-toolchain** bootstrap for `m68k-cbm-sysv4` (`Makefile` + wrapper; binutils 2.8.1 + GCC 2.7.2.3; user-supplied Amix sysroot). C works (a dynamically-linked Amix exe runs on real hardware); C++ WIP 🟡 | [toolchain](../drivers/toolchain.md) |
 | <https://github.com/isoriano1968/zz9000-amix> | ✅ Kernel framebuffer driver for the MNT **ZZ9000** (Zorro II product 3; `/dev/zz9000`, char major 49) with mode setting, mmap, and a late-activated ANSI framebuffer console (2026-07) | [zz9000](../drivers/case-studies/zz9000.md) |
 | <https://github.com/isoriano1968/x11r6.3-amix> | ✅ **X11R6.3 port** (`Xzz9000` server over `/dev/zz9000`); card-generic `hw/amix/rtg/` DDX layer; documents the native Amix shared-library ABI (`ld -G -h` + `.sa` stubs) (2026-07) | [x11r6.3](../drivers/case-studies/x11r63-zz9000.md) |
@@ -279,7 +279,7 @@ so a reader (human or agent) can resolve and reproduce them:
   (and `tools/unpack-root.sh`).
 - The four driver repos: <https://github.com/asokero/va2000-amix>,
   <https://github.com/asokero/xrtg-amix>, <https://github.com/asokero/lszorro-amix>,
-  <https://github.com/isoriano1968/hydra-amix>.
+  <https://github.com/amigaux/hydra-amix>.
 - AT&T SVR4 *DDI/DKI Reference Manual*, *Streams Programmer's Guide*, *Network Programmer's Guide*.
 - Commodore manuals on archive.org: *Installing / Using / Learning Amiga UNIX* (1990) —
   <https://archive.org/details/commodore-amiga-operating-systems-amix>; amigaunix.com *V2.1 Addendum* PDF.

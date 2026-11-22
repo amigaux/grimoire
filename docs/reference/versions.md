@@ -177,7 +177,7 @@ you are realistically going to meet today.
   — `rdbunix` kernel-image name and the "Adding a device driver" build step.
 - The modern driver repos for the `relocunix` name and `make bootpart KERNEL=relocunix`:
   [asokero/va2000-amix](https://github.com/asokero/va2000-amix),
-  [isoriano1968/hydra-amix](https://github.com/isoriano1968/hydra-amix).
+  [amigaux/hydra-amix](https://github.com/amigaux/hydra-amix).
 - Install media and historical/version pages: [amigaunix.com](https://www.amigaunix.com/doku.php/home);
   installers on [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
 - The disputed "2.1c, 1994" listing originates from the Gunkies wiki; the "2.2" string has no primary

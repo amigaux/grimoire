@@ -30,7 +30,7 @@ driver has done this, and doing so changes `cdevcnt`, which other code reads. Tr
 ceiling.
 
 Transcribed byte-exact from `usr/sys/master.d/kernel.c` in two independent trees ✅: the published
-`isoriano1968/hydra-amix` tree @ `dcb7d24`, and this project's own relink tree. A full `diff`
+`amigaux/hydra-amix` tree @ `dcb7d24`, and this project's own relink tree. A full `diff`
 between the two shows **five hunks, all of them hydra** — so both trees agree on every other row ✅.
 
 | Major | Occupant | Class | Status |
@@ -294,7 +294,7 @@ friendliest pattern for a shared kernel and the one this project recommends.
 - **Stock sources, public** ✅ — the stock RAM disk in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (`7cba961`): [`usr/sys/amiga/driver/ram.c`](https://github.com/amigaux/amix-system/blob/7cba961/usr/sys/amiga/driver/ram.c).
 
 - `usr/sys/master.d/kernel.c` — `cdevsw[]` (rows 0–69) and `bdevsw[]` (rows 0–31) read byte-exact
-  from two independent trees: [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix)
+  from two independent trees: [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix/tree/dcb7d24)
   @ `dcb7d24`, and this project's relink tree. A full diff between them shows five hunks, all hydra.
 - `usr/sys/master.d/filesys.c` — `vfssw[]` rows, read from this project's staged tree with `cdfs`
   appended.
@@ -327,7 +327,7 @@ friendliest pattern for a shared kernel and the one this project recommends.
 - [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix) @ `fec1c68` — `KERNEL_CHANGES.md`
   (`cdevsw` slot 68, `io_init[]` entry, `mknod /dev/va2000 c 68 0`), `install-va2000-driver.sh`
   (the `/*68*/` literal-match patcher), `src/va2000.c` (`VA2000_PRODUCT = 0x6D6E0001`).
-- [`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) @ `dcb7d24` — `README.md`
+- [`amigaux/hydra-amix`](https://github.com/amigaux/hydra-amix/tree/dcb7d24) @ `dcb7d24` — `README.md`
   (char 47, tag `hya`, `mknod /dev/hya0 c 47 0`, AutoConfig `0x08490001`).
 - This project's driver manifests in [`amigaux/amix`](https://github.com/amigaux/amix) — `kernel/drivers/z3660eth/driver.conf` (`net z3660eth … 51 zen` (48 until 2026-07-30)),
   `kernel/drivers/z3660scsi/driver.conf` (`0x144B0001 z3660queue`), `kernel/drivers/a4091/driver.conf`

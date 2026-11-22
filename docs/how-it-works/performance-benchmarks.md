@@ -189,6 +189,20 @@ Two method rules make those numbers trustworthy, and both generalise past this b
   distinct readings step by ≈0.355 °C — one LSB of the sensor's ADC through this divider — so a
   tighter plateau criterion would merely be demanding five identical codes ✅.
 
+## Measuring per-process memory: keep the program's file cold ✅ {#measuring-per-process-memory}
+
+The 68030 and 68040/68060 kernels count a program's text differently when its file is already in the
+page cache ("hot": copied, checksummed or run recently). The 68030 kernel then maps every cached text
+page into the process, so they show as its private clean text (RSS); the 68040/68060 kernel leaves
+many of them as unmapped page cache ✅. The RAM used is the same; only the accounting differs. In the
+measured case (a 1552 KB text segment) the hot 68030 process showed 442 KB more private text than a
+cold one, while the hot 68040/68060 process mapped about 110 KB less text than a cold one (1000–1008 KB against 1116 KB) ✅
+([kernel architecture](kernel-architecture.md#text-residency)).
+
+**Rule:** a measurement that compares RSS or other per-process memory, within a line or across the
+two, must not read the program's file before it runs: no `cp`, `sum`, `cat` or earlier run of it
+since the last boot; reboot between runs when in doubt.
+
 ## See also
 
 - [Z3660 board timings](z3660-timings.md) — why a clock that benchmarks well may still not boot, and
@@ -214,3 +228,8 @@ Two method rules make those numbers trustworthy, and both generalise past this b
   effort and are not first-party 🟡; the A3000 68030 baseline is a published reference figure 🟡.
 - The two **EMU** rows are the Z3660 firmware's ARM-hosted soft-68k cores (030-MMU and 040-MMU) on the
   same machine ✅ — emulated modes on real hardware, which is why they are ARM-bound.
+- **Program text residency** (first-party record, 2026-11-22) ✅/🟡/🔴: Amiberry savestates of running
+  guests (the amigaux 1.1.x 68030 kernel, 2 KB pages, and the 68040/68060 kernel, 4 KB pages, on a
+  68LC060; 64 MB each), counted offline by comparing each process's page tables with the kernel's
+  `page_t` array; a static Motif client (1552 KB text) and the static `mwm` (1672 KB text) as control,
+  each savestate 60 s after the client mapped.

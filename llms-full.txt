@@ -1177,6 +1177,13 @@ correctly ✅ (emulation; hardware pending). The two fixes ship together.
 **Rule for anyone touching the 040/060 VM:** the root page's first 32 bytes are claimed by both the
 native tree and the legacy 030 code unless the legacy growth is off.
 
+### Cached program text is mapped less eagerly than on the 68030 ✅ {#k46-text-residency}
+
+When a program's file is already in the page cache, the 68030 kernel maps all of its cached text
+pages into the process, and the 68040/68060 kernel only part of them, leaving the rest as page cache
+✅ (measured from savestates; why is not traced 🟡). Per-process memory figures then differ between
+the lines for the same RAM: see [kernel architecture](kernel-architecture.md#text-residency).
+
 ## What this page does not claim
 
 Explicitly, so that nothing here gets quoted as more than it is:
@@ -1279,6 +1286,11 @@ through `/usr/apkg/bin/…` and treat the stock `pkgadd`/`pkgrm`/`installf`/`rem
 - The amigaux 1.1.x routes ✅ (read 2026-11-20): [`amigaux/amix`](https://github.com/amigaux/amix) `docs/WHATS-NEW.md` sections 1.1 to 1.1.2 (the Z3660 in its 68030 mode, the A3000, the A1200 with a 68040/68060, the cdfs module), `media/README.md` (the install CD, the netinstaller, the boot floppies of both lines, the Z3660 boot disk), `media/docs/releases/1.1.md` (cdfs on every disk), `media/docs/releases/1.1.2.md` (the ready disk images), `kernel/drivers/va2000/README.md` (the k46 kernel on an A3000 with a 68060), `kernel/port/README.md`, `kernel/port/pkg/kernel-k46-m/build.sh` (the NetBSD FPE linked into the k46 kernel) and `toolchain/gcc-cross-amix.pin`; the 1.1 boot loader: `kernel/dlm/docs/spec/10-boot-loader.md` §1.
 - The 1.1 floppy pair and the k46 s5 row: [`amigaux/amix`](https://github.com/amigaux/amix) `kernel/dlm/CHANGELOG.md` (2026-10-25 "L11" floppy-change entries; 2026-10-27 s5 on the 4 KiB-page line) ✅.
 - The 040/060 page size and the 68040's RAM limit: [`amigaux/amix-040-060-port`](https://github.com/amigaux/amix-040-060-port) `k46-module` @ `587c18a` `STATUS.md`, `src/modelb_geom_probe.c` (`NBPP == 4096`), `docs/boot-path-map.md` ✅/🟡 (the 68040 at 128 MiB not yet measured).
+- **Program text residency** (first-party record, 2026-11-22) ✅/🟡/🔴: Amiberry savestates of running
+  guests (the amigaux 1.1.x 68030 kernel, 2 KB pages, and the 68040/68060 kernel, 4 KB pages, on a
+  68LC060; 64 MB each), counted offline by comparing each process's page tables with the kernel's
+  `page_t` array; a static Motif client (1552 KB text) and the static `mwm` (1672 KB text) as control,
+  each savestate 60 s after the client mapped.
 
 
 ================================================================================
@@ -1872,6 +1884,31 @@ after memory is back. How small the allocator is on a 32 MB box is on
 [the loadable-modules page](../drivers/loadable-modules.md#kmem-at-32-mb).
 - **How much a large request can get.** Requests above a page come out of the fixed 4 MiB kernel map that `page[]` and the u-areas share, so a box with more RAM has *less* room: after multi-user the largest single `KM_NOSLEEP` request was 256 KiB on a 128 MB 040/060 kernel and 512 KiB on a 64 MB 030 kernel, and a `KM_SLEEP` request above that never returns ✅ (emulator). The full table is on [loadable kernel modules → kernel memory](../drivers/loadable-modules.md#kernel-memory-what-a-module-can-get).
 
+### A program's text pages: what each kernel maps {#text-residency}
+
+Measured on the amigaux 1.1.x kernels from savestates of running guests (a static Motif client with a
+1552 KB text segment, the static `mwm` as control, 64 MB RAM):
+
+- **When the program's file is cold, both lines page its text in alike** ✅. In six savestates per
+  line, 1136 KB of the text range was in the page cache on both, and 1112 KB (68030) or 1116 KB
+  (68040/68060) of it was mapped into the process; `mwm` mapped 1320 of 1320 KB cached on the 68030
+  and 1316 of 1328 on the 68040/68060.
+- **When the whole file is already in the page cache, the 68030 kernel maps every resident text
+  page into the process** ✅: 1552 of 1552 KB, in one run, with nothing cached but unmapped (four
+  savestates, the file read by `cat` or `sum` just before the start). Against a cold start the
+  process's private clean text grew by 442 KB (1424 → 1866) and RAM in use by 394 KB.
+- **In the same case the 68040/68060 kernel maps fewer text pages than on a cold start** ✅:
+  1000–1008 KB mapped (six savestates), with 544–552 KB of the 1552 KB cached left unmapped, against
+  1116 KB mapped on a cold start. The likely reading is that it maps only the faulting page, with the
+  neighbours read in with it, when the page is already cached 🟡 (it fits the numbers; not traced).
+- **When the 68030 kernel maps those pages, at exec or at the first fault, and by which path, is
+  open** 🔴. The savestates carry no access history for text: the used bit is clear on every text
+  page on both lines and set only on written data pages.
+
+So the same RAM is accounted differently: what the 68030 kernel counts as the process's text, the
+68040/68060 kernel counts as unmapped page cache. Per-process memory figures do not compare across the
+lines when the program's file is hot ([measuring memory](performance-benchmarks.md#measuring-per-process-memory)).
+
 ## SVR4 networking: STREAMS, TLI, sockets
 
 Networking is built on the standard SVR4 stack ✅:
@@ -1937,6 +1974,11 @@ sources ship in the relink kit, in `usr/sys/amiga/driver/kdb` ✅.
   (`kdb.c`, `kdebug.c`, `kdebug.h`, `hooks.c`, `en.c`, `rkd.c`, `rkdb.c`, `Makefile`), `usr/sys/master.d/kernel.c`
   (the `KERNEL_DEBUGGER` blocks), `usr/sys/amiga/driver/Makefile` and `aen/Makefile`; the four hook symbols and
   their references in the stock 2.1c kernel (amix-system `kernels/2.1c/unix`, sha256 `80a1204f…`).
+- **Program text residency** (first-party record, 2026-11-22) ✅/🟡/🔴: Amiberry savestates of running
+  guests (the amigaux 1.1.x 68030 kernel, 2 KB pages, and the 68040/68060 kernel, 4 KB pages, on a
+  68LC060; 64 MB each), counted offline by comparing each process's page tables with the kernel's
+  `page_t` array; a static Motif client (1552 KB text) and the static `mwm` (1672 KB text) as control,
+  each savestate 60 s after the client mapped.
 
 
 ================================================================================
@@ -7324,6 +7366,20 @@ Two method rules make those numbers trustworthy, and both generalise past this b
   distinct readings step by ≈0.355 °C — one LSB of the sensor's ADC through this divider — so a
   tighter plateau criterion would merely be demanding five identical codes ✅.
 
+## Measuring per-process memory: keep the program's file cold ✅ {#measuring-per-process-memory}
+
+The 68030 and 68040/68060 kernels count a program's text differently when its file is already in the
+page cache ("hot": copied, checksummed or run recently). The 68030 kernel then maps every cached text
+page into the process, so they show as its private clean text (RSS); the 68040/68060 kernel leaves
+many of them as unmapped page cache ✅. The RAM used is the same; only the accounting differs. In the
+measured case (a 1552 KB text segment) the hot 68030 process showed 442 KB more private text than a
+cold one, while the hot 68040/68060 process mapped about 110 KB less text than a cold one (1000–1008 KB against 1116 KB) ✅
+([kernel architecture](kernel-architecture.md#text-residency)).
+
+**Rule:** a measurement that compares RSS or other per-process memory, within a line or across the
+two, must not read the program's file before it runs: no `cp`, `sum`, `cat` or earlier run of it
+since the last boot; reboot between runs when in doubt.
+
 ## See also
 
 - [Z3660 board timings](z3660-timings.md) — why a clock that benchmarks well may still not boot, and
@@ -7349,6 +7405,11 @@ Two method rules make those numbers trustworthy, and both generalise past this b
   effort and are not first-party 🟡; the A3000 68030 baseline is a published reference figure 🟡.
 - The two **EMU** rows are the Z3660 firmware's ARM-hosted soft-68k cores (030-MMU and 040-MMU) on the
   same machine ✅ — emulated modes on real hardware, which is why they are ARM-bound.
+- **Program text residency** (first-party record, 2026-11-22) ✅/🟡/🔴: Amiberry savestates of running
+  guests (the amigaux 1.1.x 68030 kernel, 2 KB pages, and the 68040/68060 kernel, 4 KB pages, on a
+  68LC060; 64 MB each), counted offline by comparing each process's page tables with the kernel's
+  `page_t` array; a static Motif client (1552 KB text) and the static `mwm` (1672 KB text) as control,
+  each savestate 60 s after the client mapped.
 
 
 ================================================================================

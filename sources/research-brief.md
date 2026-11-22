@@ -758,3 +758,11 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   on by `KERNEL_DEBUGGER` in `master.d/kernel.c`; `kdb/exp` is commented out in the driver Makefile ✅. As shipped it
   does not compile against the 2.1c `aen` header; with the network interface header first it compiles and links
   under GCC 1.40.5 ✅, not booted 🟡. Kernel architecture and kernel build pages.
+- **2026-11-22 — Program text residency, 68030 against 68040/68060.** From Amiberry savestates of the amigaux 1.1.x
+  kernels (64 MB, a static Motif client with 1552 KB text, `mwm` as control): with the file cold both lines map
+  about 1112–1116 KB of 1136 KB cached ✅; with the file already cached the 68030 kernel maps all 1552 KB (private
+  clean text +442 KB, RAM in use +394 KB against a cold start) ✅, while the 68040/68060 kernel maps 1000–1008 KB and
+  leaves 544–552 KB as unmapped page cache ✅, likely mapping only the faulting page and its read-in neighbours 🟡.
+  So per-process memory does not compare across the lines when the file is hot ✅. When and by which path the
+  68030 kernel maps the pages is open 🔴 (no access history for text in a savestate). Kernel architecture,
+  performance benchmarks, 68040/68060 status.

@@ -121,6 +121,31 @@ after memory is back. How small the allocator is on a 32 MB box is on
 [the loadable-modules page](../drivers/loadable-modules.md#kmem-at-32-mb).
 - **How much a large request can get.** Requests above a page come out of the fixed 4 MiB kernel map that `page[]` and the u-areas share, so a box with more RAM has *less* room: after multi-user the largest single `KM_NOSLEEP` request was 256 KiB on a 128 MB 040/060 kernel and 512 KiB on a 64 MB 030 kernel, and a `KM_SLEEP` request above that never returns ✅ (emulator). The full table is on [loadable kernel modules → kernel memory](../drivers/loadable-modules.md#kernel-memory-what-a-module-can-get).
 
+### A program's text pages: what each kernel maps {#text-residency}
+
+Measured on the amigaux 1.1.x kernels from savestates of running guests (a static Motif client with a
+1552 KB text segment, the static `mwm` as control, 64 MB RAM):
+
+- **When the program's file is cold, both lines page its text in alike** ✅. In six savestates per
+  line, 1136 KB of the text range was in the page cache on both, and 1112 KB (68030) or 1116 KB
+  (68040/68060) of it was mapped into the process; `mwm` mapped 1320 of 1320 KB cached on the 68030
+  and 1316 of 1328 on the 68040/68060.
+- **When the whole file is already in the page cache, the 68030 kernel maps every resident text
+  page into the process** ✅: 1552 of 1552 KB, in one run, with nothing cached but unmapped (four
+  savestates, the file read by `cat` or `sum` just before the start). Against a cold start the
+  process's private clean text grew by 442 KB (1424 → 1866) and RAM in use by 394 KB.
+- **In the same case the 68040/68060 kernel maps fewer text pages than on a cold start** ✅:
+  1000–1008 KB mapped (six savestates), with 544–552 KB of the 1552 KB cached left unmapped, against
+  1116 KB mapped on a cold start. The likely reading is that it maps only the faulting page, with the
+  neighbours read in with it, when the page is already cached 🟡 (it fits the numbers; not traced).
+- **When the 68030 kernel maps those pages, at exec or at the first fault, and by which path, is
+  open** 🔴. The savestates carry no access history for text: the used bit is clear on every text
+  page on both lines and set only on written data pages.
+
+So the same RAM is accounted differently: what the 68030 kernel counts as the process's text, the
+68040/68060 kernel counts as unmapped page cache. Per-process memory figures do not compare across the
+lines when the program's file is hot ([measuring memory](performance-benchmarks.md#measuring-per-process-memory)).
+
 ## SVR4 networking: STREAMS, TLI, sockets
 
 Networking is built on the standard SVR4 stack ✅:
@@ -186,3 +211,8 @@ sources ship in the relink kit, in `usr/sys/amiga/driver/kdb` ✅.
   (`kdb.c`, `kdebug.c`, `kdebug.h`, `hooks.c`, `en.c`, `rkd.c`, `rkdb.c`, `Makefile`), `usr/sys/master.d/kernel.c`
   (the `KERNEL_DEBUGGER` blocks), `usr/sys/amiga/driver/Makefile` and `aen/Makefile`; the four hook symbols and
   their references in the stock 2.1c kernel (amix-system `kernels/2.1c/unix`, sha256 `80a1204f…`).
+- **Program text residency** (first-party record, 2026-11-22) ✅/🟡/🔴: Amiberry savestates of running
+  guests (the amigaux 1.1.x 68030 kernel, 2 KB pages, and the 68040/68060 kernel, 4 KB pages, on a
+  68LC060; 64 MB each), counted offline by comparing each process's page tables with the kernel's
+  `page_t` array; a static Motif client (1552 KB text) and the static `mwm` (1672 KB text) as control,
+  each savestate 60 s after the client mapped.

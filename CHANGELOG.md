@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-11-22 — Hydra links point at amigaux/hydra-amix (4e65795)
+
+The isoriano1968 URL no longer resolves; hydra-amix links point at amigaux/hydra-amix, and citations of the stock /usr/sys and boot files link the tree at dcb7d24.
+
 ## 2026-11-22 — licensing facts on the Xrtg and Hydra pages (4ecc5cc)
 
 xrtg, hydra and their mirrors now state the licensing facts: the stock headers and libraries are public in amix-system, Xrtg builds in the X11r5src tree from the install CD, upstream make-release.sh makes a binary tar, and Amix is a free download from amix-media.

@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-11-22 — licensing facts on the Xrtg and Hydra pages (4ecc5cc)
+
+xrtg, hydra and their mirrors now state the licensing facts: the stock headers and libraries are public in amix-system, Xrtg builds in the X11r5src tree from the install CD, upstream make-release.sh makes a binary tar, and Amix is a free download from amix-media.
+
 ## 2026-11-22 — program text residency on the two kernel lines (2054b82)
 
 With a program's file already in the page cache, the 68030 kernel maps every cached text page into the process and the 68040/68060 kernel only part of them, so per-process memory figures differ for the same RAM; measure with the program's file cold. Kernel architecture, performance benchmarks, 68040/68060 status.

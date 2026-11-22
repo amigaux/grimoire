@@ -11915,7 +11915,7 @@ The full client-side list (Style 1, the bind ack, `DL_UNITDATA_REQ`, a unit with
 
 ## Building the driver (natively on Amix)
 
-hydra is **source-only** and is **built natively on the Amix box — no cross-compiler** ✅. You need an Amix system to build on (the repo ships no kernel headers/libs; the stock ones are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which amix pins at `988b0f8` ✅; until 2026-09-23 this project treated them as not redistributable — see [`AGENTS.md` §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary)), which is why no binaries ship. The driver `Makefile` uses the on-box compiler (`cc`/`ld -r`); the build is just:
+hydra ships as source and is **built natively on the Amix box — no cross-compiler** ✅. You need an Amix system to build on (the repo ships no kernel headers/libs; the stock ones are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which amix pins at `988b0f8` ✅; Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media)); the repo ships no binaries. The driver `Makefile` uses the on-box compiler (`cc`/`ld -r`); the build is just:
 
 ```sh
 su
@@ -12433,9 +12433,10 @@ For the native compilers and SVR4 toolchain caveats (the bundled AT&T `cc`, GCC 
 ### Licensing of the build
 
 The **new** `Xrtg` Amix code is **MIT-licensed**; the surrounding **X11R5** code retains the original **X
-Consortium** terms ✅. Building it also requires a licensed Amix system for the SVR4 headers and libraries —
-the repo ships none of them. (Until 2026-09-23 this project treated the Amix distribution as not
-redistributable; the 2026-09-23 outcome that lifted that restriction is in [`AGENTS.md` §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary).)
+Consortium** terms ✅. Building it needs the stock Amix SVR4 headers and libraries, which the repo does not
+carry: they are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), and Amix itself is a free download from
+[`amigaux/amix-media`](https://github.com/amigaux/amix-media) ✅. A built `Xrtg` may be redistributed like the rest of Amix; upstream's
+`make-release.sh` packages one into a binary tar ✅.
 
 ## Input: the AMIX screen manager
 
@@ -12643,7 +12644,7 @@ native cc / GCC 2.7.2.3  →  ELF kernel image
 ```
 
 ```sh
-# The Hydra driver's documented native build (source-only; needs a licensed Amix):
+# The Hydra driver's documented native build (on an Amix system):
 cd /usr/sys/amiga/driver/hydra && make     # build the driver object 'exp'
 cd /usr/sys && make force                  # relink the kernel (elf2brel runs in the boot step)
 ```
@@ -14218,7 +14219,7 @@ This page is the development-side companion to [X11 & the desktop](../../how-it-
 | Hard dependency | [`va2000-amix` driver](va2000.md) installed in the kernel | ✅ |
 | Build system | X11R5 **imake** + custom `config/amix.cf` | ✅ |
 | Target platform | Amix **2.1p2a**, A3000: 68030 (Zorro II) or 68040/68060 (Zorro III) | ✅ |
-| Distribution | **source-only** (links against a licensed Amix SVR4 env) | ✅ |
+| Distribution | source, plus `make-release.sh` for a binary tar; builds in the stock Amix X11R5 tree | ✅ |
 | License (new code) | **MIT** | ✅ |
 | License (X11R5 portions) | original **X Consortium** terms | ✅ |
 
@@ -14264,7 +14265,7 @@ This is why `Xrtg` depends on the VA2000 driver having patched the Amix console 
 - **`BuildPex = NO`** — disables building **PEX** (the PHIGS 3-D extension), which is not wanted on Amix ✅.
 - **SVR4 library rules** chosen to **avoid `ranlib` issues** — the SVR4 `ar`/library toolchain does not behave like the BSD one imake assumes, so the lib-build rules are overridden in `amix.cf` ✅.
 
-The toolchain underneath is the native Amix compiler / a community-built GCC; for cross-building and the broader picture see [the toolchain page](../toolchain.md). Because the server links against a **licensed Amix SVR4** environment (its X11R5 libs, headers, and the `/dev/va2000` interface), the repo ships **source only** — you supply the Amix side ✅.
+The toolchain underneath is the native Amix compiler / a community-built GCC; for cross-building and the broader picture see [the toolchain page](../toolchain.md). The server builds inside the stock Amix X11R5 source tree (`/usr/x11r5`, Keith Gabryelski's port, from the Amix 2.1 `X11r5src` package) and links against its libraries; the repo carries only its own changes, and `make-release.sh` packages a built `Xrtg` into a binary tar ✅.
 
 A typical imake-driven build follows the standard R5 shape (consult the repo README for the exact target names) ✅:
 
@@ -14297,7 +14298,9 @@ The original Amix color X path is the **A2410** "Lowell" TIGA board driven by `o
 
 - **New code** written for `xrtg-amix` is **MIT-licensed** ✅.
 - The **X11R5** portions retain their original **X Consortium** license terms ✅.
-- The repository is **source-only** by necessity: building and running it requires a **licensed Amix SVR4** system (its X11R5 libraries/headers and the proprietary kernel interface to `/dev/va2000`) ✅. Do not expect a redistributable binary. See [AGENTS.md §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary) on the Amix licensing boundary — the Amix media and environment are Commodore material (the release restriction this project observed was lifted on 2026-09-23); obtain them via [amigaunix.com](https://www.amigaunix.com/doku.php/home) / [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
+- The Commodore system files are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), the X11 headers and libraries under `/usr/X` among them ✅. The X11R5 source tree `Xrtg` builds in (`/usr/x11r5`) is the stock `X11r5src-2.1` package on the Amix install CD ✅.
+- An `Xrtg` binary built against them may be redistributed like the rest of Amix ✅. Upstream `main` has `make-release.sh`, which packages a built `Xrtg` into a binary tar, and `install-xrtg.sh`, which installs it on the target with no network needed ✅; amix itself ships an `Xrtg` binary in the `x11r63` package (above) ✅.
+- Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media): install CDs, boot floppies and disk images, each release with a `SHA256SUMS` ✅.
 
 ## See also
 
@@ -14316,6 +14319,9 @@ The original Amix color X path is the **A2410** "Lowell" TIGA board driven by `o
 - [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix) — the framebuffer driver the server sits on.
 - `asokero/xrtg-amix` `README.md` on `main` (tested on 68030, 68040 and 68060; the VA2000 in Zorro II and Zorro III; one binary for both), read 2026-11-20.
 - amix `userland/packages/x11r6.3/package.sh` (`FORKDIRS`: `x11r6.3/hw/amix/rtg/va2000`), `xrtg-amix.pin` (`amigaux/xrtg-amix` `552968e`) and `kernel/drivers/va2000/README.md` (`Xrtg -card va2000`, x11r63 6.3-10 or later), read 2026-11-20. ✅
+- `asokero/xrtg-amix` on `main`: `make-release.sh` (binary tar of a built `Xrtg`), `install-xrtg.sh`, and the README's requirements (the vanilla X11R5 tree at `/usr/x11r5`, Keith Gabryelski's port, included with AMIX 2.1), read 2026-11-22. ✅
+- [`amigaux/amix-system`](https://github.com/amigaux/amix-system) `README.md` (`usr/X`: X11 headers, libraries, fonts and clients) and `etc.md` (`X11r5src` among the stock packages), at `988b0f8`; amix `media/docs/install-iso.md` (`X11r5src-2.1.pkg` on the install CD), read 2026-11-22. ✅
+- [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files, `SHA256SUMS`, Licensing), read 2026-11-22. ✅
 - [amigaunix.com — X11](https://www.amigaunix.com/doku.php/x11) — community reference for the historical X stack the RTG path replaces (🟡).
 
 
@@ -14482,9 +14488,9 @@ status: draft
 
 # Case Study: hydra-amix
 
-[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern, source-only **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
+[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
 
-This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The driver is **source-only** — it builds against a licensed Amix SVR4 environment, so no binaries are distributed ✅.
+This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The repo ships driver source and build scripts, no binaries; it builds against the stock Amix headers and kernel objects, which are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) ✅.
 
 > **Status note.** hydra-amix is a recent, AI-assisted hobby effort under active development; the source changes substantially over time (the AutoConfig ID was corrected, an early A2065-emulation fallback was removed, and as of 2026-06 it is **working on real hardware** — see below). Facts here track the current `master`; check the repo for newer changes.
 
@@ -14496,7 +14502,7 @@ As of **2026-06** (commit `3147725`), the driver is **verified on a real Hydra S
 - **ARP resolves**, and **ICMP `ping` works to both the local gateway and external IPs** (e.g. `8.8.8.8`);
 - the card's RX/TX LEDs show live traffic.
 
-The repo's README calls it *"believed to be the **first working AMIX network driver** for the Hydra Systems AmigaNet card."* 🟡 (the author's first-party claim, hedged "believed to be" — credible, not independently established). The build is still **source-only** (it needs a licensed Amix install), but the *functionality* is now real-hardware-proven — a notable milestone for Amix networking beyond the stock A2065.
+The repo's README calls it *"believed to be the **first working AMIX network driver** for the Hydra Systems AmigaNet card."* 🟡 (the author's first-party claim, hedged "believed to be" — credible, not independently established). The repo still ships source only, no binaries, but the *functionality* is now real-hardware-proven — a notable milestone for Amix networking beyond the stock A2065.
 
 ### What made it work
 
@@ -14590,7 +14596,7 @@ mknod /dev/hya0 c 47 0
 
 The stock on-box compilers are the AT&T SVR4 `cc` and the Commodore-patched **GNU GCC 1.40.5** at `/usr/public/bin/gcc` ✅. The hydra repo says it builds with a native **GCC 2.7.2.3**; where that compiler comes from is unsourced — the often-repeated "installable pkg on amigaunix.com" attribution has no source found, and no public source for a native 2.7.2.3 build is known 🔴 (see [the compiler table](../toolchain.md#native-compilers-on-the-box)). The kernel-image/boot-relocatable conversion (`elf2brel`, the `stand/`/`boot/` tooling) is part of the on-box kernel build, not a cross step. See [Building and installing a kernel](../kernel-build.md) for the general relink-and-write-boot-partition cycle, and keep the old `/unix` as a fallback.
 
-> **Note on the toolchain.** hydra builds **on-box** (its README names a native GCC 2.7.2.3, whose source is unsourced 🔴 — see above). As of 2026-06 a Linux-hosted cross-toolchain (`m68k-cbm-sysv4-gcc`) also exists, closing the earlier "no public cross recipe" gap ✅. Amix builds with [`amigaux/gcc-cross-amix`](https://github.com/amigaux/gcc-cross-amix), a fork of [`isoriano1968/gcc-cross-amix`](https://github.com/isoriano1968/gcc-cross-amix); amix pins it and `make tools` provides it ✅. Either way you need a **licensed Amix install** (its headers/libs are the non-redistributable part — which is why the repo is source-only). See [Toolchain](../toolchain.md).
+> **Note on the toolchain.** hydra builds **on-box** (its README names a native GCC 2.7.2.3, whose source is unsourced 🔴 — see above). As of 2026-06 a Linux-hosted cross-toolchain (`m68k-cbm-sysv4-gcc`) also exists, closing the earlier "no public cross recipe" gap ✅. Amix builds with [`amigaux/gcc-cross-amix`](https://github.com/amigaux/gcc-cross-amix), a fork of [`isoriano1968/gcc-cross-amix`](https://github.com/isoriano1968/gcc-cross-amix); amix pins it and `make tools` provides it ✅. Either way you build against the stock Amix headers and libraries: they are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which `make tools` uses as the sysroot, and Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media) ✅. See [Toolchain](../toolchain.md).
 
 ## Bringing the interface up: slink, not `ifconfig plumb`
 
@@ -14662,6 +14668,7 @@ If you are writing another NE2000/DP8390-class or Zorro II network driver for Am
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`isoriano1968/hydra-amix` case-study facts). ✅
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §11 (networking: SVR4 STREAMS TCP/IP, `aen0`) and §5 (driver model: `cdevsw`, STREAMS, `int2_tbl[]`). ✅
 - amix `toolchain/gcc-cross-amix.pin` (the `amigaux/gcc-cross-amix` fork at `33ebadc`) and `README.md` (`make tools`), read 2026-11-20. ✅
+- [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (the stock headers and kernel objects, at `988b0f8`) and [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files), read 2026-11-22. ✅
 - [vjouppi/hydra](https://github.com/vjouppi/hydra) — Ville Jouppi's AmigaOS Hydra reverse-engineering (register offsets, board schematics), cited by the hydra-amix README. ✅
 - AT&T SVR4 *Streams Programmer's Guide* / *Network Programmer's Guide* and the DLPI specification (for the `DL_*` primitives), as cited in the Ditto paper. ✅
 
@@ -14710,7 +14717,7 @@ reproduced on this project's bench.
 | Acceleration | fill/copy ioctls are **CPU loops**; blitter code present but unwired in 0.1.0 (the amigaux fork wires it, below) | ✅ |
 | Console | optional 1920×800 ANSI framebuffer console, activated **late** via `/etc/rc2.d/S99zz9000` | ✅ |
 | Excluded | ZZ9000 USB and **ethernet** (not in this release); Zorro III product 4 rejected in v0.1.0 (the amigaux fork accepts it, below) | ✅ |
-| License | MIT (source-only; builds in a licensed Amix `/usr/sys` tree) | ✅ |
+| License | MIT (source; builds in an Amix `/usr/sys` tree, the stock one public in amix-system) | ✅ |
 
 ## Zorro II product 3 only — the Zorro III identity is rejected
 
@@ -19805,8 +19812,8 @@ reader can reproduce the finding against their own copy. The deeper unpack of th
 These are recent, AI-assisted hobby projects — drivers, an X11R6.3 + Mesa graphics stack, and a Linux
 cross-toolchain — targeting **Amix 2.1 on an Amiga 3000 / 68030**. ✅ Their READMEs and source ground
 the [driver case studies](../drivers/case-studies/va2000.md) and much of the
-[driver model](../drivers/driver-model.md). All are source-only or overlay-only (building them needs a
-licensed Amix install and headers; the overlays fetch + SHA-256-verify their upstream X11/Mesa
+[driver model](../drivers/driver-model.md). Their repos hold source or overlays (building them needs the
+Amix headers and libraries, public in amigaux/amix-system; the overlays fetch + SHA-256-verify their upstream X11/Mesa
 sources rather than committing them).
 
 | Repository | What it is | Case study |

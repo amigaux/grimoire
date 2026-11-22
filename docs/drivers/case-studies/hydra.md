@@ -6,9 +6,9 @@ status: draft
 
 # Case Study: hydra-amix
 
-[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern, source-only **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
+[`isoriano1968/hydra-amix`](https://github.com/isoriano1968/hydra-amix) is a modern **STREAMS/DLPI Ethernet driver** that brings the Hydra Systems *AmigaNet* card (an NE2000-class board built around the National Semiconductor **DP8390** chip) up as a first-class network interface under Amix 2.1p2 on a 68030 Amiga 3000 ✅. It registers at **`cdevsw` slot 47** under the tag `hya`, and once built into the kernel you link it into the IP stack with **`slink`** — Amix is SVR4.0 and has no `ifconfig … plumb` (see [Bringing the interface up](#bringing-the-interface-up-slink-not-ifconfig-plumb)) ✅.
 
-This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The driver is **source-only** — it builds against a licensed Amix SVR4 environment, so no binaries are distributed ✅.
+This page is the worked example for [Writing a STREAMS driver](../writing-a-streams-driver.md): hydra-amix is the project's reference STREAMS network driver, mirroring the structure of the stock A2065 LANCE driver (`aen/`). Everything here is grounded in the repo's README and source ✅ and in §6 of the [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md). The repo ships driver source and build scripts, no binaries; it builds against the stock Amix headers and kernel objects, which are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system) ✅.
 
 > **Status note.** hydra-amix is a recent, AI-assisted hobby effort under active development; the source changes substantially over time (the AutoConfig ID was corrected, an early A2065-emulation fallback was removed, and as of 2026-06 it is **working on real hardware** — see below). Facts here track the current `master`; check the repo for newer changes.
 
@@ -20,7 +20,7 @@ As of **2026-06** (commit `3147725`), the driver is **verified on a real Hydra S
 - **ARP resolves**, and **ICMP `ping` works to both the local gateway and external IPs** (e.g. `8.8.8.8`);
 - the card's RX/TX LEDs show live traffic.
 
-The repo's README calls it *"believed to be the **first working AMIX network driver** for the Hydra Systems AmigaNet card."* 🟡 (the author's first-party claim, hedged "believed to be" — credible, not independently established). The build is still **source-only** (it needs a licensed Amix install), but the *functionality* is now real-hardware-proven — a notable milestone for Amix networking beyond the stock A2065.
+The repo's README calls it *"believed to be the **first working AMIX network driver** for the Hydra Systems AmigaNet card."* 🟡 (the author's first-party claim, hedged "believed to be" — credible, not independently established). The repo still ships source only, no binaries, but the *functionality* is now real-hardware-proven — a notable milestone for Amix networking beyond the stock A2065.
 
 ### What made it work
 
@@ -114,7 +114,7 @@ mknod /dev/hya0 c 47 0
 
 The stock on-box compilers are the AT&T SVR4 `cc` and the Commodore-patched **GNU GCC 1.40.5** at `/usr/public/bin/gcc` ✅. The hydra repo says it builds with a native **GCC 2.7.2.3**; where that compiler comes from is unsourced — the often-repeated "installable pkg on amigaunix.com" attribution has no source found, and no public source for a native 2.7.2.3 build is known 🔴 (see [the compiler table](../toolchain.md#native-compilers-on-the-box)). The kernel-image/boot-relocatable conversion (`elf2brel`, the `stand/`/`boot/` tooling) is part of the on-box kernel build, not a cross step. See [Building and installing a kernel](../kernel-build.md) for the general relink-and-write-boot-partition cycle, and keep the old `/unix` as a fallback.
 
-> **Note on the toolchain.** hydra builds **on-box** (its README names a native GCC 2.7.2.3, whose source is unsourced 🔴 — see above). As of 2026-06 a Linux-hosted cross-toolchain (`m68k-cbm-sysv4-gcc`) also exists, closing the earlier "no public cross recipe" gap ✅. Amix builds with [`amigaux/gcc-cross-amix`](https://github.com/amigaux/gcc-cross-amix), a fork of [`isoriano1968/gcc-cross-amix`](https://github.com/isoriano1968/gcc-cross-amix); amix pins it and `make tools` provides it ✅. Either way you need a **licensed Amix install** (its headers/libs are the non-redistributable part — which is why the repo is source-only). See [Toolchain](../toolchain.md).
+> **Note on the toolchain.** hydra builds **on-box** (its README names a native GCC 2.7.2.3, whose source is unsourced 🔴 — see above). As of 2026-06 a Linux-hosted cross-toolchain (`m68k-cbm-sysv4-gcc`) also exists, closing the earlier "no public cross recipe" gap ✅. Amix builds with [`amigaux/gcc-cross-amix`](https://github.com/amigaux/gcc-cross-amix), a fork of [`isoriano1968/gcc-cross-amix`](https://github.com/isoriano1968/gcc-cross-amix); amix pins it and `make tools` provides it ✅. Either way you build against the stock Amix headers and libraries: they are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which `make tools` uses as the sysroot, and Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media) ✅. See [Toolchain](../toolchain.md).
 
 ## Bringing the interface up: slink, not `ifconfig plumb`
 
@@ -186,5 +186,6 @@ If you are writing another NE2000/DP8390-class or Zorro II network driver for Am
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §6 (`isoriano1968/hydra-amix` case-study facts). ✅
 - [research brief](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) §11 (networking: SVR4 STREAMS TCP/IP, `aen0`) and §5 (driver model: `cdevsw`, STREAMS, `int2_tbl[]`). ✅
 - amix `toolchain/gcc-cross-amix.pin` (the `amigaux/gcc-cross-amix` fork at `33ebadc`) and `README.md` (`make tools`), read 2026-11-20. ✅
+- [`amigaux/amix-system`](https://github.com/amigaux/amix-system) (the stock headers and kernel objects, at `988b0f8`) and [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files), read 2026-11-22. ✅
 - [vjouppi/hydra](https://github.com/vjouppi/hydra) — Ville Jouppi's AmigaOS Hydra reverse-engineering (register offsets, board schematics), cited by the hydra-amix README. ✅
 - AT&T SVR4 *Streams Programmer's Guide* / *Network Programmer's Guide* and the DLPI specification (for the `DL_*` primitives), as cited in the Ditto paper. ✅

@@ -34,7 +34,7 @@ This page is the development-side companion to [X11 & the desktop](../../how-it-
 | Hard dependency | [`va2000-amix` driver](va2000.md) installed in the kernel | ✅ |
 | Build system | X11R5 **imake** + custom `config/amix.cf` | ✅ |
 | Target platform | Amix **2.1p2a**, A3000: 68030 (Zorro II) or 68040/68060 (Zorro III) | ✅ |
-| Distribution | **source-only** (links against a licensed Amix SVR4 env) | ✅ |
+| Distribution | source, plus `make-release.sh` for a binary tar; builds in the stock Amix X11R5 tree | ✅ |
 | License (new code) | **MIT** | ✅ |
 | License (X11R5 portions) | original **X Consortium** terms | ✅ |
 
@@ -80,7 +80,7 @@ This is why `Xrtg` depends on the VA2000 driver having patched the Amix console 
 - **`BuildPex = NO`** — disables building **PEX** (the PHIGS 3-D extension), which is not wanted on Amix ✅.
 - **SVR4 library rules** chosen to **avoid `ranlib` issues** — the SVR4 `ar`/library toolchain does not behave like the BSD one imake assumes, so the lib-build rules are overridden in `amix.cf` ✅.
 
-The toolchain underneath is the native Amix compiler / a community-built GCC; for cross-building and the broader picture see [the toolchain page](../toolchain.md). Because the server links against a **licensed Amix SVR4** environment (its X11R5 libs, headers, and the `/dev/va2000` interface), the repo ships **source only** — you supply the Amix side ✅.
+The toolchain underneath is the native Amix compiler / a community-built GCC; for cross-building and the broader picture see [the toolchain page](../toolchain.md). The server builds inside the stock Amix X11R5 source tree (`/usr/x11r5`, Keith Gabryelski's port, from the Amix 2.1 `X11r5src` package) and links against its libraries; the repo carries only its own changes, and `make-release.sh` packages a built `Xrtg` into a binary tar ✅.
 
 A typical imake-driven build follows the standard R5 shape (consult the repo README for the exact target names) ✅:
 
@@ -113,7 +113,9 @@ The original Amix color X path is the **A2410** "Lowell" TIGA board driven by `o
 
 - **New code** written for `xrtg-amix` is **MIT-licensed** ✅.
 - The **X11R5** portions retain their original **X Consortium** license terms ✅.
-- The repository is **source-only** by necessity: building and running it requires a **licensed Amix SVR4** system (its X11R5 libraries/headers and the proprietary kernel interface to `/dev/va2000`) ✅. Do not expect a redistributable binary. See [AGENTS.md §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary) on the Amix licensing boundary — the Amix media and environment are Commodore material (the release restriction this project observed was lifted on 2026-09-23); obtain them via [amigaunix.com](https://www.amigaunix.com/doku.php/home) / [archive.org](https://archive.org/details/commodore-amiga-operating-systems-amix).
+- The Commodore system files are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), the X11 headers and libraries under `/usr/X` among them ✅. The X11R5 source tree `Xrtg` builds in (`/usr/x11r5`) is the stock `X11r5src-2.1` package on the Amix install CD ✅.
+- An `Xrtg` binary built against them may be redistributed like the rest of Amix ✅. Upstream `main` has `make-release.sh`, which packages a built `Xrtg` into a binary tar, and `install-xrtg.sh`, which installs it on the target with no network needed ✅; amix itself ships an `Xrtg` binary in the `x11r63` package (above) ✅.
+- Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media): install CDs, boot floppies and disk images, each release with a `SHA256SUMS` ✅.
 
 ## See also
 
@@ -132,4 +134,7 @@ The original Amix color X path is the **A2410** "Lowell" TIGA board driven by `o
 - [`asokero/va2000-amix`](https://github.com/asokero/va2000-amix) — the framebuffer driver the server sits on.
 - `asokero/xrtg-amix` `README.md` on `main` (tested on 68030, 68040 and 68060; the VA2000 in Zorro II and Zorro III; one binary for both), read 2026-11-20.
 - amix `userland/packages/x11r6.3/package.sh` (`FORKDIRS`: `x11r6.3/hw/amix/rtg/va2000`), `xrtg-amix.pin` (`amigaux/xrtg-amix` `552968e`) and `kernel/drivers/va2000/README.md` (`Xrtg -card va2000`, x11r63 6.3-10 or later), read 2026-11-20. ✅
+- `asokero/xrtg-amix` on `main`: `make-release.sh` (binary tar of a built `Xrtg`), `install-xrtg.sh`, and the README's requirements (the vanilla X11R5 tree at `/usr/x11r5`, Keith Gabryelski's port, included with AMIX 2.1), read 2026-11-22. ✅
+- [`amigaux/amix-system`](https://github.com/amigaux/amix-system) `README.md` (`usr/X`: X11 headers, libraries, fonts and clients) and `etc.md` (`X11r5src` among the stock packages), at `988b0f8`; amix `media/docs/install-iso.md` (`X11r5src-2.1.pkg` on the install CD), read 2026-11-22. ✅
+- [`amigaux/amix-media`](https://github.com/amigaux/amix-media) `README.md` (the release files, `SHA256SUMS`, Licensing), read 2026-11-22. ✅
 - [amigaunix.com — X11](https://www.amigaunix.com/doku.php/x11) — community reference for the historical X stack the RTG path replaces (🟡).

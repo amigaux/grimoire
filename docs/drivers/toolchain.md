@@ -109,7 +109,7 @@ native cc / GCC 2.7.2.3  →  ELF kernel image
 ```
 
 ```sh
-# The Hydra driver's documented native build (source-only; needs a licensed Amix):
+# The Hydra driver's documented native build (on an Amix system):
 cd /usr/sys/amiga/driver/hydra && make     # build the driver object 'exp'
 cd /usr/sys && make force                  # relink the kernel (elf2brel runs in the boot step)
 ```

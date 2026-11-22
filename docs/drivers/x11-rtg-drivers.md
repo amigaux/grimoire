@@ -175,9 +175,10 @@ For the native compilers and SVR4 toolchain caveats (the bundled AT&T `cc`, GCC 
 ### Licensing of the build
 
 The **new** `Xrtg` Amix code is **MIT-licensed**; the surrounding **X11R5** code retains the original **X
-Consortium** terms ✅. Building it also requires a licensed Amix system for the SVR4 headers and libraries —
-the repo ships none of them. (Until 2026-09-23 this project treated the Amix distribution as not
-redistributable; the 2026-09-23 outcome that lifted that restriction is in [`AGENTS.md` §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary).)
+Consortium** terms ✅. Building it needs the stock Amix SVR4 headers and libraries, which the repo does not
+carry: they are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), and Amix itself is a free download from
+[`amigaux/amix-media`](https://github.com/amigaux/amix-media) ✅. A built `Xrtg` may be redistributed like the rest of Amix; upstream's
+`make-release.sh` packages one into a binary tar ✅.
 
 ## Input: the AMIX screen manager
 

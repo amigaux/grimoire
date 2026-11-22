@@ -74,8 +74,8 @@ reader can reproduce the finding against their own copy. The deeper unpack of th
 These are recent, AI-assisted hobby projects — drivers, an X11R6.3 + Mesa graphics stack, and a Linux
 cross-toolchain — targeting **Amix 2.1 on an Amiga 3000 / 68030**. ✅ Their READMEs and source ground
 the [driver case studies](../drivers/case-studies/va2000.md) and much of the
-[driver model](../drivers/driver-model.md). All are source-only or overlay-only (building them needs a
-licensed Amix install and headers; the overlays fetch + SHA-256-verify their upstream X11/Mesa
+[driver model](../drivers/driver-model.md). Their repos hold source or overlays (building them needs the
+Amix headers and libraries, public in amigaux/amix-system; the overlays fetch + SHA-256-verify their upstream X11/Mesa
 sources rather than committing them).
 
 | Repository | What it is | Case study |

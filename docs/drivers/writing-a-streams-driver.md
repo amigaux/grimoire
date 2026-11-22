@@ -174,7 +174,7 @@ The full client-side list (Style 1, the bind ack, `DL_UNITDATA_REQ`, a unit with
 
 ## Building the driver (natively on Amix)
 
-hydra is **source-only** and is **built natively on the Amix box — no cross-compiler** ✅. You need an Amix system to build on (the repo ships no kernel headers/libs; the stock ones are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which amix pins at `988b0f8` ✅; until 2026-09-23 this project treated them as not redistributable — see [`AGENTS.md` §5](https://github.com/amigaux/grimoire/blob/master/AGENTS.md#5-respect-the-licensing-boundary)), which is why no binaries ship. The driver `Makefile` uses the on-box compiler (`cc`/`ld -r`); the build is just:
+hydra ships as source and is **built natively on the Amix box — no cross-compiler** ✅. You need an Amix system to build on (the repo ships no kernel headers/libs; the stock ones are public in [`amigaux/amix-system`](https://github.com/amigaux/amix-system), which amix pins at `988b0f8` ✅; Amix itself is a free download from [`amigaux/amix-media`](https://github.com/amigaux/amix-media)); the repo ships no binaries. The driver `Makefile` uses the on-box compiler (`cc`/`ld -r`); the build is just:
 
 ```sh
 su

@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-11-22 — program text residency on the two kernel lines (2054b82)
+
+With a program's file already in the page cache, the 68030 kernel maps every cached text page into the process and the 68040/68060 kernel only part of them, so per-process memory figures differ for the same RAM; measure with the program's file cold. Kernel architecture, performance benchmarks, 68040/68060 status.
+
 ## 2026-11-20 — currency sweep of every page (5892aec, 0441bec, 940a84e, 30562b4, 4614bf4, 5864143, 9f74af3, 80c4c96)
 
 Every page checked against amix and the amigaux forks: fixes described as unreleased now say which 1.1.x kernels carry them; loadable modules are shipped (kabi up to k30.1.5/k46.1.6, the full majors table, free range 57–67 and 69); moved repositories point at their amix directories, with rewritten commit hashes; Installer-NG is amix media/; the compilers are the pinned amigaux forks built in amix's container, with the gcc14 fold-mem-offsets and PR 126121 fixes; the X11R6.3 server is Xrtg for the Z3660, ZZ9000 and VA2000; the 1.1 package repository, its #ext blocks and published kernel-space rows; the stock kernel.c and Commodore boot sources are public in amix-system.

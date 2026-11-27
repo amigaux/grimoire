@@ -61,6 +61,12 @@ order=(
   docs/drivers/a4091-53c710-driver.md
   docs/drivers/z3660-ethernet-driver.md
   docs/drivers/z3660-scsi-driver.md
+  docs/packages/package-system.md
+  docs/packages/porting-walkthrough.md
+  docs/packages/pull-request.md
+  docs/packages/porting-traps.md
+  docs/packages/llm/package-guide.md
+  docs/packages/llm/agents-template.md
   docs/boot-disks/anatomy-boot-adf.md
   docs/boot-disks/anatomy-root-adf.md
   docs/boot-disks/anatomy-patch-adf.md

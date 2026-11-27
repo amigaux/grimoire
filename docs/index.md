@@ -104,6 +104,14 @@ Case studies: [va2000](drivers/case-studies/va2000.md) ·
 [Z3660 ethernet (zen0)](drivers/z3660-ethernet-driver.md) ·
 [Z3660 piscsi SCSI](drivers/z3660-scsi-driver.md)
 
+### Package development
+[How amix builds a package](packages/package-system.md) ·
+[From a tarball to a .pkg](packages/porting-walkthrough.md) ·
+[Sending a package](packages/pull-request.md) ·
+[Porting traps](packages/porting-traps.md) ·
+With an LLM tool: [the guide](packages/llm/package-guide.md) ·
+[AGENTS.md template](packages/llm/agents-template.md)
+
 ### Custom boot & install disks
 [Boot floppy](boot-disks/anatomy-boot-adf.md) ·
 [Root floppy](boot-disks/anatomy-root-adf.md) ·

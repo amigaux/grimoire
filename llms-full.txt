@@ -17226,6 +17226,1359 @@ digest tool built with the box's own `cc` ✅.
 
 
 ================================================================================
+# FILE: docs/packages/package-system.md
+================================================================================
+
+---
+title: How amix Builds a Package
+summary: How the packaged userland in amix is arranged — one directory per package under userland/packages, package.sh metadata, build.sh hooks, a hand-written prototype, patches, the smoke test and the porting README; categories and sets; static and shared variants and the .s revision; dependency floors; the /opt/amix prefix and where /opt/amix/bin sits on the login PATH; the object-code gates and the reproducible roll.
+status: reviewed
+---
+
+# How amix builds a package
+
+Amix's own packages, from `gzip` to CDE, are built from the [amix](https://github.com/amigaux/amix)
+repository. Each is a small recipe that fetches an upstream source, cross-compiles it with GCC 14,
+checks the object code and rolls an SVR4 `.pkg` datastream that the stock `pkgadd` on an Amix box
+installs ✅. This page describes the parts of a recipe and the rules they follow. The
+[walk-through](porting-walkthrough.md) builds one from a tarball,
+[sending a package](pull-request.md) covers the pull request, and
+[porting traps](porting-traps.md) lists what bites on SVR4.0.
+
+The authority for everything here is amix itself: `build/pkg/README.md` (the framework and every
+`package.sh` key), `userland/packages/CONTRIBUTING.md` (the rules a recipe follows) and
+`userland/packages/docs/` (porting, coexistence, man pages) ✅. Where this page and those files
+differ, the files win.
+
+## Where things live ✅
+
+| Path in amix | What it holds |
+|---|---|
+| `userland/packages/<name>/` | one package's recipe; the directory is named for the catalog name |
+| `userland/base/pkg/<name>/` | the base packages a machine boots with (`amix-base`, `amixrt`, `dhcp-client`, …), same recipe shape |
+| `userland/packages/INDEX.md`, `conf/` | the package table and the catalog configuration lines, **generated** from every `package.sh`; never edited by hand |
+| `build/pkg/` | the packaging framework: the driver `pkgbuild.sh`, the build styles, `pkgmeta`, `check-packages`, the shared harness in `common/` |
+| `userland/pkgtools/` | the package manager (`apkg`, the Heirloom `pkgadd` engine, the catalog tools); its `NOTES.md` defines the `.pkg` and catalog formats |
+| `out/` | everything a build writes: work trees, fetched tarballs, logs, the rolled `.pkg` files; ignored by git |
+
+Git tracks recipes, tools and documents only. A build never writes into the checkout outside
+`out/` ✅.
+
+## One directory per package ✅
+
+```
+<name>/
+  package.sh        the metadata: KEY=value assignments only
+  build.sh          optional hooks only
+  src/              our own source, when there is no upstream tarball
+  prototype         the hand-written SVR4 payload; `i pkginfo` is generated
+  prototype.shared  the shared variant's payload, if the recipe has one
+  postinstall …     install scripts of its own, when INSTALL_SCRIPTS names them
+  patches/*.patch   applied in name order, each with its reason in its header
+  tests/smoke.sh    the on-box acceptance test
+  man/              manual pages of our own, where upstream ships none
+  README.md         what the port needed, and why
+```
+
+### `package.sh`: the metadata
+
+`package.sh` holds assignments and nothing else. The driver and `pkgmeta` both read it by sourcing
+it with `/bin/sh`, so they never disagree about a value ✅. The keys a new userland package
+normally sets:
+
+| Key | What it is |
+|---|---|
+| `NAME` | the catalog name, also the directory's name |
+| `PKG` | the SVR4 package instance, **at most 9 characters**: the stock `pkgadd` drops a longer name without a word |
+| `VERSION`, `PKGREV` | the upstream version and the package revision; the package's version is `VERSION-PKGREV` |
+| `SUMMARY`, `DESC` | one line each: pkginfo `NAME` and the catalog description; pkginfo `DESC` |
+| `CATEGORY` | one of the catalog groups: system, network, utility, archive, library, shell, language, text, editor, documentation, development, multimedia, x11, games, source |
+| `SET` | the install sets the package is in: base, minimal, standard, full, developer, x11, extra. New userland goes in `extra` |
+| `LICENSE` | an SPDX identifier or expression |
+| `URL`, `SHA256` | the one upstream tarball and its sha256 |
+| `STYLE` | `configure` (the default: `./configure --host`, then make), `make` (a plain Makefile, tools given on make's command line) or `hooks` (the recipe's own `build` hook) |
+| `TOOLCHAIN` | `gcc14` (the default, GCC 14 for userland), `period` (gcc 2.7.2.3, for a tool that must link only the stock libraries) or `none` (a script-only package that compiles nothing) |
+| `PREFIX` | `/opt/amix` (the default) |
+| `DEPENDS`, `BUILD_DEPENDS` | catalog names; see [dependencies](#dependencies-and-floors) |
+| `SRCDIR`, `PATCH_STRIP` | the directory the tarball unpacks to (default `$NAME-$VERSION`) and `patch -p` |
+| `SOURCE_EPOCH` | the time stamp of every file in the rolled datastream; see [one version, one set of bytes](#one-version-one-set-of-bytes) |
+
+`build/pkg/README.md` documents the rest, which a first package rarely needs: `CONFFILES` for
+configuration files the administrator edits, `SYSTEM_PATHS` for the base packages' paths outside
+`/opt/amix`, `FORKPIN` and `FORKDIRS` for sources taken from a pinned fork, `SRCPKG`, `PREBUILT`,
+`STOCK_ETC`, `STOCK_PATCHED`, `MAN_REPLACES`, `APKG_DESC`, `ESSENTIAL` and `INSTALL_SCRIPTS`
+([install scripts](#install-scripts)) ✅.
+
+### `build.sh`: hooks only
+
+`build.sh` is sourced after the build environment and defines functions the driver calls ✅:
+
+| Hook | When |
+|---|---|
+| `configure_args` | prints extra `./configure` arguments (STYLE=configure) |
+| `pre_configure` | exports configure seeds, `ac_cv_…` answers a cross build cannot run (STYLE=configure) |
+| `post_configure` | asserts what `config.h` says (STYLE=configure) |
+| `make_args` | prints extra make arguments or targets |
+| `build` | STYLE=hooks only: configures and builds, writing every compile line into `$BUILD/make.log` |
+| `post_build` | asserts the build |
+| `stage` | copies the payload into `$DEST`; binaries unstripped, the driver gates and strips them |
+
+It may also set `EXTRA_CFLAGS` (configure and make), `MAKE_CFLAGS` (make only),
+`ASM_REVIEWED` (why assembly files in the tree are acceptable) and `ZERO_OK` (payload paths allowed
+to be empty) ✅. The hooks see the harness as `$COMMON`, the checkout as `$REPO`, the recipe
+directory as `$HERE`, and the toolchain as `$CC`, `$AMIX_CFLAGS`, `$AMIX_HOST_TRIPLET` and
+friends ✅.
+
+### `prototype`: written by hand
+
+The prototype lists every object of the payload with its type, mode, owner and group. It is
+committed exactly as the installed layout, with no host paths: the roll runs `pkgmk -r <staged
+tree>`, which resolves each line against the staged files ✅. `i pkginfo` is generated by `pkgmeta`
+from `package.sh`. `pkgmeta check` reads the prototype and refuses, among other things ✅:
+
+- an object outside `PREFIX`, the man tree `/opt/amix/man`, `/etc`, `/var` and `SYSTEM_PATHS`;
+- a shared directory that is not `d … 0755 root sys`: `/opt`, `/opt/amix`, `/opt/amix/doc`,
+  `/opt/amix/man`, its section directories, `whatis.d` and `replaces.d`. Many packages declare
+  them, and the stock `pkgadd -n` stops on an attribute that differs from the one already
+  registered;
+- an object under `/etc/rc.d`, and a run-level link outside the boot bands;
+- an `i` line other than `i pkginfo` and the install scripts `INSTALL_SCRIPTS` lists, and a file
+  with one of the six SVR4 script names that it does not list.
+
+It warns, without refusing, about a command in a `bin/` or `sbin/` directory, or a configuration
+file, that has no manual page in the payload ✅.
+
+### Install scripts {#install-scripts}
+
+A package can carry install scripts of its own for what a prototype line cannot say, such as a
+link whose target depends on the system it is installed on ✅. `INSTALL_SCRIPTS` in `package.sh`
+names them, from `preinstall`, `postinstall`, `preremove` and `postremove` (pkgadd runs the first
+two, pkgrm the others); each is a file of that name in the package directory and one `i <name>`
+line of the prototype, and the roll stamps it with the epoch's time and a fixed mode like everything
+else ✅. `request` and `checkinstall` are refused, because apkg runs `pkgadd -n`, where neither may
+ask ✅. Such a package installs and removes without questions only through apkg's own engine
+(APKGENG's `pkgadd` and `pkgrm`); the stock ones ask the super-user scripts question ✅.
+`libsockfix` is the recipe that uses them (`postinstall`, `preremove`) ✅. The rules still say to
+prefer pure file payloads where they will do ✅.
+
+### Patches, tests and the README
+
+- **Patches** are unified diffs, applied in name order, each with its reason in its header ✅.
+  They carry the licence of the program they modify, not amix's ✅.
+- **`tests/smoke.sh`** is the on-box acceptance check: it runs on Amix, so it is written for the
+  1992 pre-POSIX Bourne shell (backticks, `expr`, no `grep -q`, no `printf(1)`), and it checks
+  what the program prints rather than its exit status ✅. `userland/packages/tools/pkg-smoke/`
+  stages it, with its fixtures, for a run on the box ✅.
+- **`README.md`** says what the port needed and why: the version chosen, each configure seed and
+  patch, what was left out ✅. Analysis goes there, not in commit messages ✅.
+- **Manual pages** install as `/opt/amix/man/<sect>/<name>` (troff, no suffix, a name of at most
+  14 bytes), aliases as one-line `.so` files, and a `whatis.d/<PKG>` fragment;
+  `userland/packages/tools/manpages.sh` does the relayout from upstream's `man<N>/<name>.<N>`
+  ✅ ([commands cheat sheet](../reference/commands-cheatsheet.md) has the stock `man` side).
+
+## Categories and sets ✅
+
+A package's **category** is a catalog field for browsing, not a directory. Its **set** says which
+install includes it: `base` is in every install beside the chosen set, and the packaged GNU/BSD
+userland is in `extra` ✅. On the package host the userland is served from `pkgs/extra/` ✅
+([package repository](../how-it-works/package-repository.md)).
+
+## Static and shared variants ✅
+
+A recipe that builds its libraries both ways has a `prototype.shared` beside its `prototype`. The
+shared variant is the same package (`PKG`, catalog name, conffiles, source and epoch) at version
+`VERSION-SHARED_PKGREV`, where `SHARED_PKGREV` is `PKGREV`, a dot and a lowercase word: `14.s`,
+version `6.3-14.s` ✅. apkg splits versions at `.` and `-` and compares a non-numeric pair as
+strings, so `6.3-14.s` sorts above `6.3-14` and below `6.3-15` ✅. The driver's `VARIANT` picks
+which is built (`shared` unless it says `static`); a recipe without a `prototype.shared` builds
+its one variant, static ✅. A box has one variant or the other, and a catalog holds the variant its
+build was made with ✅. In 1.1.3, X11R6.3, Motif and CDE ship only their shared variants, and x11contrib
+and xztop ship as shared variants ✅.
+
+A program linked against a GCC 14 shared library needs `libamixrt.so.1`, the toolchain's runtime
+built position-independent, from the base package `amixrt` ✅. The shared variants say so with a
+dependency floor such as `amixrt>=1.0-5` ✅.
+
+## Dependencies and floors ✅
+
+`DEPENDS` and `BUILD_DEPENDS` name catalog packages, space-separated ✅. Dependencies are a
+catalog field, written into the generated `deps.conf`, and `apkg` resolves them recursively; SVR4
+`depend(4)` files are not used ✅. A `DEPENDS` word may carry a floor, `name>=version`
+(`amixrt>=1.0-5`): the lowest version the package works with. It goes into the catalog line as
+written; apkg 0.3.14 and later upgrade an installed dependency below the floor first, and an older
+apkg refuses the package as a missing dependency ✅. `BUILD_DEPENDS` takes names only, and the
+build orders recipes so that each is built after what it names ✅.
+
+## Where a package installs, and the login PATH ✅
+
+New packages install under **`/opt/amix`** (`bin`, `lib`, `man`, `doc`, …), a tree no stock package
+owns ✅. They never write, replace or symlink over a stock path, so the stock `pkgadd` conflict
+check never fires and a stock `pkgrm` can never take a package's file with it ✅. `/usr/local` is
+left to the machine's user; the two oldest packages, `acompat` and `patch`, predate the rule and
+still use it ✅.
+
+On an installed system **`/opt/amix/bin` is last on the login PATH**: the installer's first boot
+writes `/etc/profile.d/opt-amix.sh`, which appends it ✅. So:
+
+- a tool stock lacks (`less`, `gzip`, `rsync`, `unzip`) runs by its name;
+- a tool stock also has (`tar`, `grep`, `diff`, `make`, `ls`) runs the **stock** program by its
+  name, and the packaged one by its full path, `/opt/amix/bin/grep`, or for a user who puts
+  `/opt/amix/bin` first in `~/.profile` ✅.
+
+No package edits `/etc/profile`; a package that needs a PATH directory ships an
+`/etc/profile.d/<name>.sh` drop-in ✅. A script in a package that runs another packaged program
+names it by its full path (grep's `egrep` wrapper execs `/opt/amix/bin/grep`) ✅. A command run
+through `ssh` without a login (`ssh box command`, and the `scp` or `rsync` it starts) gets the same
+order from dropbear 2026.94-7 on, with `/opt/amix/bin` last ✅. amix's
+`userland/packages/docs/coexistence.md` gives the reasoning ✅.
+
+## The gates: object code, not exit status ✅
+
+A recipe's build ends in gates that read the object code, because a clean exit from an Amix cross
+toolchain has proved nothing more than once ✅. Under GCC 14 they include ✅:
+
+- the m68k SVR4 ELF check and the undefined-symbol listing;
+- the no-imported-assembly check: assembly files in the source tree stop the build unless the
+  recipe says why they are harmless (`ASM_REVIEWED`);
+- the strict **68060 gate**: no 64-bit `MUL.L`/`DIV.L`, `movep`, `cmp2`, `chk2` or `cas2` in any
+  file, archive or rolled datastream, checked by three scanners;
+- the **FPU gate**: no 68040/68060-only FPU instruction form; the rest are counted per binary;
+- the **ll-printf gate**: a binary that imports a libc `printf` function and carries an
+  `ll`/`j`/`q`/`L` integer conversion fails unless the recipe has reviewed it;
+- the compile-flag gates (`-mno-strict-align` on every compile, no `-Wno-error` reaching make);
+- the shared host tools gate: `gencat`, `bdftopcf`, `mkfontdir`, `imake` and `makedepend` come
+  from amix's `build/hosttools`, never the build host's.
+
+The roll then checks the datastream: every object's class is in pkginfo's `CLASSES` (the stock
+`pkgadd` skips unlisted classes without a word), and a package whose object names do not all fit
+s5's 14 bytes is marked `APKG_FSTYPE=ufs`, which apkg refuses to install on s5 ✅. What the gates
+catch, and why, is on the [porting traps](porting-traps.md) page.
+
+## One version, one set of bytes ✅
+
+The roll is reproducible: two rolls of one recipe from the same inputs give the same bytes,
+wherever the checkout is and whoever rolls it ✅. Every time stamp in the datastream is the
+package version's **epoch**: `SOURCE_EPOCH` in `package.sh`, or else the time of the last commit
+that changed the package directory ✅. GCC 14 remaps build paths to `/build`, `/src` and `/gcc14`,
+and a build-host path left in a payload is refused ✅.
+
+The rule that follows: **a package version names one set of bytes, in every release** ✅. A
+changed package takes a new `PKGREV`; a version that has been rolled into a catalog is never rolled
+again with other bytes, and `pkgmeta guard` refuses a name at two versions ✅. Any commit that
+touches a package directory — a README line or a prototype comment included — moves the epoch,
+so it needs either a new `PKGREV` or a `SOURCE_EPOCH` that holds the old time ✅. A new
+directory with no commit yet has no epoch, and the driver stops until it is committed or sets
+`SOURCE_EPOCH` ✅ (run 2026-11-27).
+
+## See also
+
+- [From a tarball to a .pkg](porting-walkthrough.md) — the walk-through.
+- [Sending a package](pull-request.md) — the pull request, CI, licences and review.
+- [Porting traps](porting-traps.md) — what SVR4.0 and its libc do to a port.
+- [Package management](../how-it-works/package-management.md) — the stock SVR4 `pkgadd` side.
+- [The package repository](../how-it-works/package-repository.md) — catalogs, apkg and publishing.
+- [The toolchain](../drivers/toolchain.md) — the two cross compilers.
+
+## Sources
+
+- amix `build/pkg/README.md` (the package directory, every `package.sh` key, variants, `pkgmeta`,
+  one version per name, the roll, the s5 gate), `build/pkg/pkgbuild.sh` (the hooks and variables,
+  the defaults), `userland/packages/CONTRIBUTING.md` (layout and the eight rules),
+  `userland/packages/README.md` (the PATH order, licensing), `userland/packages/docs/coexistence.md`
+  (prefix, never overwrite, PATH order, `pkgadd` conflicts) and `docs/man-pages.md`, at amix
+  `caa8a427`, read 2026-11-27. ✅
+- amix `build/pkg/common/gcc14-env.sh` (the GCC 14 gates and environment) and
+  `userland/base/pkg/amixrt/package.sh`, read 2026-11-27. ✅
+- amix `docs/WHATS-NEW.md` 1.1.3 (the shared variants that ship), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` and `build/pkg/pkgbuild.sh`
+  (`INSTALL_SCRIPTS` and its `pkgmeta check` refusals), `userland/packages/CONTRIBUTING.md`
+  (install scripts in the layout, rule 5), `userland/packages/libsockfix/package.sh` and
+  `README.md`, `userland/packages/dropbear/README.md` (a remote command's PATH, 2026.94-7); the
+  rest of this page checked again there. ✅
+- A build of a new recipe in a fresh clone of amix `caa8a427`, in the published build container:
+  the driver's refusal of an uncommitted directory without `SOURCE_EPOCH`, 2026-11-27. ✅
+
+
+================================================================================
+# FILE: docs/packages/porting-walkthrough.md
+================================================================================
+
+---
+title: "From a Tarball to a .pkg: Porting a Package to Amix"
+summary: A worked walk-through of adding a package to amix — clone, the amix-system files and the build container, building an existing recipe to check the setup, writing package.sh, build.sh and the prototype for a new tool (Info-ZIP UnZip 6.0 as the example), reading the gates when a build stops, regenerating INDEX.md and conf/, make check-packages, and testing the rolled .pkg on an emulated Amix with apkg from a private file:// repository.
+status: reviewed
+---
+
+# From a tarball to a .pkg
+
+This page takes one upstream tarball to a rolled, gated `.pkg` that installs on Amix, using amix's
+own build container, so that nothing but docker is needed on the host. The example is
+**Info-ZIP UnZip 6.0**, which stock Amix lacks. It is a worked example, not an amix package: the
+recipe below was written for this page and built on 2026-11-27, and every command marked "run"
+was run in a fresh clone of amix `caa8a427` on a Linux x86-64 host with docker ✅. The emulator
+step at the end is taken from amix's documents and apkg's manual and was not run for this page 🟡.
+
+Read [how amix builds a package](package-system.md) first for what each file is; this page shows
+the order you write them in.
+
+## What you need ✅
+
+- **Linux on x86-64, with docker** — the supported build host. podman (`CONTAINER=podman`) and
+  other hosts are untested. Your user must be able to run containers; the build runs in them as
+  you, not as root.
+- **A full clone**, never a shallow one: a package's epoch is read from the history, and the build
+  refuses a shallow clone.
+- **Disk**: about 3 GB for the two build images, plus the checkout and the system files (about
+  0.5 GB) and `out/` (a single small recipe writes a few MB).
+- **Network** for the first run: GitHub, `ghcr.io` for the published images, and the package
+  source's own site.
+- Nothing else: no cross compiler, no Amiga and no Kickstart on the host.
+
+## 1. Fork, clone and get the build container (run) ✅
+
+Fork [amigaux/amix](https://github.com/amigaux/amix) on GitHub, then clone **your fork** in full:
+
+```sh
+git clone https://github.com/<you>/amix.git && cd amix
+git remote add upstream https://github.com/amigaux/amix.git
+system/fetch-amix-system ../amix-system      # the Commodore system files, at the pinned commit
+make tools SYSTEM=../amix-system             # the build container images
+```
+
+`system/fetch-amix-system` fetches [amigaux/amix-system](https://github.com/amigaux/amix-system) at
+the commit `system/amix-system.pin` names and checks every file against `system/MANIFEST.sha256`
+(here: 4107 files and 152 links checked, in 3 seconds) ✅. `make tools` pulls the published
+images `toolchain/image.ref` names by digest (about 0.9 GB to download), checks that their pins
+are the checkout's and that their GCC 14 is the pinned build, and tags them
+`amix-toolchain:dist` and `amix-toolchain:media` ✅. `TOOLS_FROM_SOURCE=1` builds the images
+instead (19 minutes on a 32-thread machine with no docker cache, per `docs/BUILDING.md`) ✅.
+After a toolchain pin changes upstream, run `make tools` again ✅.
+
+## 2. Build an existing package to check the setup (run) ✅
+
+```sh
+make recipes/grep SYSTEM=../amix-system
+```
+
+This builds `userland/packages/grep` inside the build container, with the checkout at `/src` and
+the system files read-only at `/system` ✅. It printed
+
+```
+pkg build/userland/pkg/grep-2.5.1a-10.pkg md5 8870c848546d2316cf82220c6b1eb6cb size 158208
+```
+
+and took 43 seconds, most of it building the host package tools once ✅. What a build leaves:
+
+| Path | What |
+|---|---|
+| `out/build/userland/pkg/<PKG>-<VERSION>-<PKGREV>.pkg` | the rolled datastream |
+| `out/build/userland/<name>.log` | the whole build log: fetch, patches, build, gates, roll |
+| `out/build/userland/<name>/` | the work tree, `configure.log`, `make.log`, the staged payload `dest/`, `BUILD.txt`, `catalog.line` |
+
+`make recipes/<name>` and `sh build/dist.sh recipes/<name>` are the same build ✅. A recipe can also
+be built directly on the host with `sh build/pkg/pkgbuild.sh userland/packages/<name>` once the
+toolchains are there (`toolchain/extract-g14.sh` copies the container's GCC 14 out; output under
+`out/pkg/`), but the container is the reference ✅.
+
+## 3. Choose the tool and its version ✅
+
+Before writing anything, three questions, from amix's porting and coexistence documents:
+
+- **Does it add something over stock?** Port a tool only if the version chosen gives users
+  something stock Amix lacks. UnZip does: stock has no `.zip` tools at all.
+- **Which version?** Prefer the oldest release that has the features you want. Releases from the
+  1990s were written in C89 or K&R C, carry SVR4 branches that were tested on systems like this
+  one, and do not assume a 2020s libc ✅. UnZip 6.0 (2009) is the last release and is plain C.
+- **What will bite?** Walk the [porting traps](porting-traps.md): floating point, 64-bit
+  integers and `printf`, missing libc calls, curses, `/proc`, file name lengths, shell scripts,
+  install scripts.
+
+Check that the name is free: `NAME` is the catalog name and the directory name, and `PKG`, the
+SVR4 instance, is at most 9 characters ✅. `userland/packages/INDEX.md` lists every name taken.
+
+## 4. Write `package.sh` ✅
+
+```sh
+# package.sh -- Info-ZIP UnZip 6.0; assignments only.
+NAME=unzip
+PKG=unzip
+VERSION=6.0
+PKGREV=1
+SOURCE_EPOCH=1795046400   # 2026-11-19 00:00 UTC
+SUMMARY="UnZip 6.0 - list, test and extract .zip archives"
+DESC="Info-ZIP UnZip 6.0 under /opt/amix: unzip, zipinfo, funzip and unzipsfx with their manual pages. Stock Amix has no .zip tools."
+CATEGORY=archive
+SET=extra
+LICENSE=Info-ZIP
+URL=https://downloads.sourceforge.net/infozip/unzip60.tar.gz
+SHA256=036d96991646d0449ed0aa952e4fbe21b476ce994abc276e49d30e686708bd37
+SRCDIR=unzip60
+STYLE=hooks
+TOOLCHAIN=gcc14
+PREFIX=/opt/amix
+DEPENDS=""
+BUILD_DEPENDS=""
+```
+
+- Take the sha256 from your own download (`sha256sum unzip60.tar.gz`); the fetcher checks it
+  **before** extracting anything ✅. The source is fetched at build time and never committed ✅.
+- `SOURCE_EPOCH`: without it, the epoch is the time of the last commit that changed the
+  directory, and an uncommitted new directory has none, so the driver stops with
+  `[FAIL] no epoch: package.sh sets no SOURCE_EPOCH and … has no commit to take it from` ✅ (run).
+  Either commit the directory before the first build, or set `SOURCE_EPOCH` (amix's own `libjpeg`
+  recipe sets one). Either way, a later commit to the directory needs a new `PKGREV` or a kept
+  epoch ([one version, one set of bytes](package-system.md#one-version-one-set-of-bytes)).
+- UnZip's Makefile wants a platform target and flags rather than a configure run, so the recipe
+  uses `STYLE=hooks` and builds it itself. A GNU-style tarball usually needs only the default
+  `STYLE=configure` and a few hooks (amix's `grep` recipe is a short example).
+
+Check it before building:
+
+```sh
+python3 -I build/pkg/pkgmeta check userland/packages/unzip
+```
+
+## 5. Write `build.sh` ✅
+
+```sh
+# build.sh -- unzip hooks for build/pkg/pkgbuild.sh.
+# Hooks only; the reasons are in README.md.
+
+UZ_DEFS="-I. -DUNIX -DSYSV -DNO_LARGE_FILE_SUPPORT -DNO_ZIP64_SUPPORT -DNO_LCHMOD -DNO_LCHOWN -DGOT_UTIMBUF -include utime.h -include $AMIX_GCC14_DECLS"
+
+build() {
+	make -f unix/Makefile unzip funzip unzipsfx CC="$CC" LD="$CC" \
+		CF="$AMIX_CFLAGS $UZ_DEFS" LF2= >> "$BUILD/make.log" 2>&1 || {
+		tail -30 "$BUILD/make.log" >&2; echo "[FAIL] make" >&2; exit 1; }
+}
+
+stage() {
+	b="$DEST$PREFIX/bin"; m="$DEST$PREFIX/man/man1"; d="$DEST$PREFIX/doc/unzip"
+	mkdir -p "$b" "$m" "$d"
+	cp unzip funzip unzipsfx "$b/"
+	ln "$b/unzip" "$b/zipinfo"
+	cp man/unzip.1 man/zipinfo.1 man/funzip.1 man/unzipsfx.1 "$m/"
+	cp LICENSE README "$d/"
+	chmod 0755 "$b"/*
+	chmod 0644 "$m"/* "$d"/*
+	. "$HERE/../tools/manpages.sh"
+	amix_man_relayout
+	amix_man_whatis
+}
+
+# crc_i386.S and the qdos, human68k and acorn .s files are other platforms'
+# fast paths; the unix build without -DASM_CRC compiles crc32.c and inflate.c.
+ASM_REVIEWED="other platforms' assembly only; no -DASM_CRC, the C crc32 and inflate are built"
+```
+
+- The `build` hook writes every compile line into `$BUILD/make.log`: the gates read that log ✅.
+- `$CC` is the pinned GCC 14 with Amix's predefines, and `$AMIX_CFLAGS` is
+  `-m68020-60 -mno-strict-align -O2 -Wall` ✅ (run: the build log prints both). Pass them through;
+  do not choose a CPU or FPU flag of your own ([traps](porting-traps.md#floating-point-and-the-fpu)).
+- `stage` installs into `$DEST` with the upstream licence text under `/opt/amix/doc/<tool>/` ✅,
+  and the man-page helpers move upstream's `man1/unzip.1` to `/opt/amix/man/1/unzip` and write the
+  `whatis.d` fragment ✅.
+- `zipinfo` is a **hard link**. A symbolic link would need an absolute target, because the stock
+  `pkgadd` corrupts a relative one ✅.
+
+## 6. Write the prototype ✅
+
+```
+# prototype -- Info-ZIP UnZip 6.0 under /opt/amix (written by hand).
+i pkginfo
+d none /opt 0755 root sys
+d none /opt/amix 0755 root sys
+d none /opt/amix/bin 0755 root sys
+f none /opt/amix/bin/unzip 0755 root bin
+l none /opt/amix/bin/zipinfo=/opt/amix/bin/unzip
+f none /opt/amix/bin/funzip 0755 root bin
+f none /opt/amix/bin/unzipsfx 0755 root bin
+d none /opt/amix/man 0755 root sys
+d none /opt/amix/man/1 0755 root sys
+f none /opt/amix/man/1/unzip 0644 root bin
+f none /opt/amix/man/1/zipinfo 0644 root bin
+f none /opt/amix/man/1/funzip 0644 root bin
+f none /opt/amix/man/1/unzipsfx 0644 root bin
+d none /opt/amix/man/whatis.d 0755 root sys
+f none /opt/amix/man/whatis.d/unzip 0644 root bin
+d none /opt/amix/doc 0755 root sys
+d none /opt/amix/doc/unzip 0755 root sys
+f none /opt/amix/doc/unzip/LICENSE 0644 root bin
+f none /opt/amix/doc/unzip/README 0644 root bin
+```
+
+Every shared directory is `0755 root sys`, every name fits 14 bytes, and nothing is outside
+`/opt/amix` ✅. `l` is a hard link in prototype grammar. List exactly what `stage` installs: the
+driver checks the staged tree against the prototype ✅.
+
+## 7. Build, and read the gates when it stops (run) ✅
+
+```sh
+make recipes/unzip SYSTEM=../amix-system
+less out/build/userland/unzip.log
+```
+
+The first builds of this recipe stopped three times, each time with the reason in the log, and
+each is a trap every port meets:
+
+1. **No epoch** (step 4): fixed with `SOURCE_EPOCH`.
+2. **Assembly in the tree**: `ASM WARN assembly sources present …` and
+   `[FAIL] assembly in the tree and no ASM_REVIEWED`. The tarball carries x86, QDOS, Human68k and
+   Acorn assembly. None of it is built for Unix without `-DASM_CRC`, which the recipe says in
+   `ASM_REVIEWED`. Had a fast path been for m68k, the rule is to disable it and assert that the
+   C path was compiled ✅.
+3. **Implicit declarations are errors under GCC 14**: `unix/unix.c` stopped with
+   `implicit declaration of function 'fchmod'` and `… 'utime'`. The Amix headers never declare
+   `fchmod`; amix's `build/pkg/common/gcc14/amix-decls.h` does, through `-include
+   $AMIX_GCC14_DECLS` ✅. `utime` is declared in `<utime.h>`, which UnZip includes only on the
+   systems it knows, so the recipe adds `-include utime.h -DGOT_UTIMBUF`. Declaring the function
+   is the fix; `-Wno-error` is not, and the gates refuse it ✅.
+
+The fourth build passed and printed the gates' verdicts ✅:
+
+```
+  CLEAN unzip (24776 insns, 9 switch tables sized, 33 long mul/div, none 64-bit; no movep/cmp2/chk2/cas2)
+  D4 ok   … (no 64-bit mul/div, movep, cmp2/chk2/cas2; all three scanners)
+  FPU      unzip: 0 FPU instructions (runs without an FPU), no 040/060-only form
+  NEEDED ok  unzip: interp /usr/lib/libc.so.1, NEEDED /usr/lib/libc.so.1
+  LLPRINTF ok  unzip: no ll/j/q/L integer conversion in its data sections
+  one-version: unzip 6.0-1 is listed in no root: a new version
+  built   /src/out/build/userland/pkg/unzip-6.0-1.pkg (337408 bytes, newc verified, md5 f39f2628…)
+  catalog: unzip|6.0-1|unzip|unzip-6.0-1.pkg|f39f2628…|337408|none|archive|UnZip 6.0 - list, test and extract .zip archives
+```
+
+`-DNO_LARGE_FILE_SUPPORT -DNO_ZIP64_SUPPORT` keep 64-bit file offsets and `%ll` formats out:
+Amix has a 32-bit `off_t`, and its libc `printf` mishandles `ll`
+([traps](porting-traps.md#64-bit-integers-and-printf)) ✅. The `-Wformat-overflow` warnings GCC 14
+prints for UnZip's `zipinfo.c` are warnings; read them, but they do not stop the build.
+
+## 8. Regenerate the index and run the packages check (run) ✅
+
+A new or changed `package.sh` makes `INDEX.md` and the catalog fragments in `conf/` stale, and
+CI's check fails until they are regenerated ✅. Regenerate them with **both** packages directories,
+from the top of the checkout:
+
+```sh
+python3 -I build/pkg/pkgmeta index userland/packages userland/base/pkg -o userland/packages/INDEX.md
+python3 -I build/pkg/pkgmeta fragments userland/packages userland/base/pkg -o userland/packages/conf
+make -C build check-packages
+```
+
+The two directories are one catalog, and `check-packages` compares the files against both ✅
+(run: with `userland/packages` alone, the base packages fall out of `INDEX.md` and `conf/`, and the
+check reports `INDEX.md is out of date`). For UnZip the result is one new row in `INDEX.md`, a
+`unzip: archive` line in `conf/cats.conf` and `unzip` in the `extra` line of `conf/sets.conf` ✅.
+
+Then the host tests CI runs that touch packages, which need only python3, a C compiler, make and
+zlib's headers on the host ✅:
+
+```sh
+make -C build test                                  # pkgmeta, the driver, the roll (run: 2 min 21 s)
+python3 tools/privacy-check --range upstream/master..HEAD   # after you commit
+```
+
+## 9. Write the smoke test ✅
+
+`tests/smoke.sh` runs on the Amix box, as root, from the package's staged directory, and must
+work under the 1992 Bourne shell ✅. Make it check what the program prints, one feature per check,
+and end with one PASS or FAIL line, as amix's `grep/tests/smoke.sh` does ✅. For UnZip that would
+be: extract a small fixture archive, compare the extracted bytes with `sum -r` (the only digest a
+stock box has), and list it with `zipinfo`. A fixture file can be listed in `tests/fixtures` or
+generated by `tests/mkfixture.py` on the host ✅.
+
+## 10. Test on an emulated Amix 🟡
+
+Test on an emulator first; [Amix on Amiberry](../getting-started/emulation-amiberry.md),
+[WinUAE](../getting-started/emulation-winuae.md) and
+[FS-UAE](../getting-started/emulation-fs-uae.md) set one up, and
+[putting Amix on your LAN](../getting-started/networking-on-the-lan.md) gives it a network. Two
+routes put the package on the box.
+
+**Through apkg, from a private repository.** A directory is an apkg repository when the
+datastreams are in its `pkgs/` and `gen-catalog.py` has written its catalog ✅. On the host (run):
+
+```sh
+mkdir -p ../repo/pkgs
+cp out/build/userland/pkg/unzip-6.0-1.pkg ../repo/pkgs/
+python3 -I userland/pkgtools/tools/repo/gen-catalog.py -o ../repo ../repo/pkgs
+# gen-catalog: wrote ../repo/catalog: 1 package(s), 0 skipped
+```
+
+Copy `catalog`, `catalog.md5` and `pkgs/` to the box in **binary** mode (FTP `put` is the reliable
+direction), for example to `/var/tmp/repo` ✅. Then, as root on the box, point a private apkg
+configuration at it, so the system's own `/etc/apkg.conf` and catalog stay as they are 🟡:
+
+```sh
+cat > /var/tmp/apkg-test.conf <<EOF
+repo=file:///var/tmp/repo
+cachedir=/var/tmp/apkg-test/cache
+EOF
+apkg -c /var/tmp/apkg-test.conf update
+apkg -c /var/tmp/apkg-test.conf install unzip
+pkgchk unzip                       # re-checks every installed object; 0 is clean
+/opt/amix/bin/unzip -v
+apkg -c /var/tmp/apkg-test.conf remove unzip
+```
+
+apkg's manual documents `-c <conffile>`, `repo=file://<dir>` and `cachedir`; the catalog lives in
+the cache directory's parent, which is why the private configuration names its own ✅. A key the
+file does not name takes its built-in default ✅.
+
+**With the stock `pkgadd`, from the datastream.** This is the route amix's own smoke loop takes:
+`userland/packages/tools/pkg-smoke/prepare.sh userland/packages/<name>` stages the datastream, the
+tests and a non-interactive `admin` file, and its `guest.sh` runs `pkgadd -n -a admin -d <file>`,
+`pkgchk`, the smoke test and `pkgrm` on the box ✅. `pkgadd -n` without an admin file stops at the
+first question ✅. Use the box's `/usr/apkg/bin/pkgadd` when it is installed, as `guest.sh` does:
+the stock one mangles a relative symbolic-link target ✅.
+
+When it passes, commit and send it: [sending a package](pull-request.md).
+
+## See also
+
+- [How amix builds a package](package-system.md) — every file and key.
+- [Porting traps](porting-traps.md) — what stops a build or breaks a binary.
+- [Sending a package](pull-request.md) — the pull request.
+- [Porting a package with an LLM tool](llm/package-guide.md).
+
+## Sources
+
+- Commands run 2026-11-27 in a fresh full clone of amix `caa8a427` on Linux x86-64 with docker
+  29: `system/fetch-amix-system`, `make tools` (the published images by digest), `make
+  recipes/grep`, the UnZip recipe on this page through four builds, `pkgmeta index` and
+  `fragments`, `make -C build check-packages`, `make -C build test`, `gen-catalog.py` into a local
+  repository; the outputs quoted are those runs'. ✅
+- amix `docs/BUILDING.md` (host requirements, `make tools`, the container, `make recipes/<name>`),
+  `build/pkg/README.md`, `build/pkg/pkgbuild.sh`, `userland/packages/CONTRIBUTING.md`,
+  `userland/packages/docs/porting.md` §4 (version choice) and `docs/coexistence.md` §5 (value
+  over stock), `userland/packages/grep/` and `libjpeg/` (example recipes),
+  `userland/packages/tools/pkg-smoke/` and `client-e2e-onbox.sh`, read 2026-11-27. ✅
+- amix `userland/pkgtools/docs/design.md` (a local repository has the same layout) and
+  `src/apkg/apkg.1` and `README.md` (`-c`, `repo=file://`, `cachedir`), read 2026-11-27; the
+  on-box apkg commands were not run for this page. ✅ / 🟡
+- The paths, commands and recipe rules on this page checked again by reading at amix `2a4ea2ab`,
+  2026-11-30 (`userland/packages/CONTRIBUTING.md` now gives the `pkgmeta index` command with its
+  `-o`; the `grep` recipe is still 2.5.1a-10). The builds were not run again. ✅
+- Info-ZIP UnZip 6.0, `unzip60.tar.gz`, sha256 `036d9699…6708bd37`, fetched 2026-11-27. ✅
+
+
+================================================================================
+# FILE: docs/packages/pull-request.md
+================================================================================
+
+---
+title: Sending a Package to amix
+summary: The pull request that adds a package to amix — fork and branch off master (the release line takes new packages), what the pull request must contain, what CI and the privacy check look at and what they do not, the licence rules (amix is MIT, a package keeps its upstream licence and ships its text; no CLA, no sign-off), review and merge by the maintainers of amix without squashing, the contributor named as the package's maintainer, and what happens after the merge.
+status: reviewed
+---
+
+# Sending a package to amix
+
+A package reaches amix as a pull request against `master` of
+[amigaux/amix](https://github.com/amigaux/amix) ✅. This page is the checklist for that pull request
+and what happens to it. The recipe itself is described in
+[how amix builds a package](package-system.md) and built in the
+[walk-through](porting-walkthrough.md).
+
+## Branch off `master` ✅
+
+Work on amix happens on `master`: contributors fork it and open a pull request against it, and a
+point release of 1.1 is built at a commit of it ✅. Fork amix, branch off an up-to-date `master`
+and open the pull request against `master` ✅:
+
+```sh
+git fetch upstream
+git switch -c unzip upstream/master
+# … the recipe, the regenerated INDEX.md and conf/ …
+git push -u origin unzip
+```
+
+`master` is never rewritten, so a commit hash cited anywhere stays valid ✅. Keep a pull request
+to one topic: one package, or one package and the library it needs ✅.
+
+## What the pull request contains ✅
+
+- **The package directory** `userland/packages/<name>/`: `package.sh`, the `prototype`
+  (and `prototype.shared` for a shared variant), `build.sh` if the recipe has hooks, `patches/`
+  with each reason in its header, `tests/smoke.sh`, `man/` for pages of your own, install scripts
+  if the package needs them (`INSTALL_SCRIPTS`, see
+  [how amix builds a package](package-system.md#install-scripts)), and `README.md` saying what the
+  port needed and why, with **you named as the package's maintainer**.
+- **The regenerated `userland/packages/INDEX.md` and `userland/packages/conf/`**, made with both
+  packages directories ([walk-through §8](porting-walkthrough.md#8-regenerate-the-index-and-run-the-packages-check-run)).
+  They are generated files: never edit them by hand.
+- **Nothing else from the build.** No upstream source tree, no tarball, no built binary and no
+  `.pkg`: the source is fetched at build time by URL and sha256, and everything a build writes stays
+  in the ignored `out/` ✅.
+- **Nothing SVR4-derived**: no stock Amix header, library, object or binary. The toolchain's
+  sysroot provides them at build time ✅.
+- **Never** Commodore system files, Kickstart ROMs, disk or card images, or large binaries ✅.
+
+`userland/packages/NOTICE` lists the licence of every program the packages contain, and `INDEX.md`
+(generated) lists each package's ✅. The guides do not say whether a pull request adds a line to
+`NOTICE` or an entry to `userland/packages/CHANGELOG.md`.
+
+### Commit messages ✅
+
+An imperative subject of at most 72 characters that says what changed; a body only for the facts
+the diff cannot show: why, hashes, checksums, measured numbers ✅. Analysis goes in the recipe's
+`README.md` ✅. Your commits are merged as you wrote them, so write them for the history ✅.
+
+## Licences ✅
+
+- **amix is MIT**, and a contribution comes in under the same licence: **no CLA and no sign-off
+  line** ✅.
+- **A packaged program keeps its own licence.** `package.sh` names it as an SPDX identifier or
+  expression (`LICENSE=GPL-2.0-or-later`; `LICENSE="MIT AND X11"` for several), and the package
+  **ships the upstream licence text** under `<prefix>/doc/<tool>/`, listed in the prototype ✅.
+  The pinned source URL and sha256 beside the patches are the corresponding source of the binary
+  ✅.
+- **Patches** carry the licence of the program they modify; amix's MIT grant does not extend to
+  them, nor to the packaged program or its binaries ✅.
+- A directory that carries someone else's code keeps its own licence file ✅.
+- Built binaries link the stock Amix startup objects and shared `libc.so.1`; their distribution
+  was approved by Amiga Corporation on 2026-09-23 ✅. Statically linking other stock object code,
+  such as the stock `libm.a`, into a payload is something the publish-side licence gate looks for
+  ✅ ([package repository](../how-it-works/package-repository.md)).
+
+## What CI looks at ✅
+
+`.github/workflows/ci.yml` runs on every pull request against `master` ✅. Three jobs:
+
+| Job | What it does for a package pull request |
+|---|---|
+| **privacy** | `tools/privacy-check` over the pull request's commits, base to head, public classes only |
+| **host tests** | among others `make -C build test` (pkgmeta, the driver, the roll) and **`make -C build check-packages`**: every `package.sh` passes `pkgmeta check`, one version per name over both variants, `BUILD_DEPENDS` without a cycle, and `INDEX.md` and `conf/` are current |
+| **kit** | the build container, the dlm kit and modules, and the packaging harness's selftests (the 68060 and GCC 14 gates, the one-version guard, the reproducible roll) |
+
+**CI does not build your package.** No job runs `make recipes/<name>` ✅. Build it, read its gates
+and run its smoke test yourself, and say in the pull request what you ran.
+
+`CONTRIBUTING.md` asks that CI pass; `docs/ci.md` says it is not yet a required check for a merge,
+and that a red run is a finding to fix ✅.
+
+### The privacy check ✅
+
+`tools/privacy-check` refuses five classes of material ✅:
+
+1. private network addresses (RFC 1918 IPv4, IPv6 ULA);
+2. local tool files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.claude/`);
+3. secrets: private keys, token shapes, passwords in configuration files, password hashes,
+   `.netrc` and SSH key files;
+4. disk and ROM images, compiled Python, blobs over 2 MB, and the system files listed in
+   `system/MANIFEST.sha256`;
+5. AI attribution in commit messages.
+
+Classes 1, 3 and 4 apply to every commit; classes 2 and 5 to the maintainers' own commits, since
+contributors' commits are kept as written ✅. Run it before you push:
+
+```sh
+python3 tools/privacy-check --range upstream/master..HEAD
+```
+
+Exit 0 is clean, 1 lists the hits, 2 is a usage error ✅. Keep tool files out of the pull request
+in any case: amix carries none.
+
+## Review and merge
+
+The maintainers of amix review the pull request and merge it; today that is the project owner's
+account, the one entry in `.github/CODEOWNERS` ✅. Sending a package does not give you write access
+to amix, a code-owner entry or a merge of your own: the merge is always the maintainers' step. A
+pull request is **merged without squashing**, so its commits stay as written; `master` is never
+rewritten ✅.
+
+You are named as the package's maintainer in its `README.md`. That file is also where the reasons
+behind each seed and patch are written down ✅.
+
+## After the merge ✅
+
+- A merged package is in the source, not yet on any machine. **Pull requests never publish
+  anything** ✅.
+- Packages reach users through a release's repository, `http://pkg.amigaux.org/<release>`. A
+  **point release** adds to its release's repository without starting a new one ✅: 1.1.3
+  (2026-11-27) was packages only, among them new ones (`x11contrib`, `regex`, `libjpeg`, `cxxrt`),
+  and a 1.1, 1.1.1 or 1.1.2 system took them with `apkg` ✅. A package can also be added between
+  releases: the package update of 2026-11-29 put `libsockfix` and the ZZ9000 ethernet modules into
+  the 1.1 repository with no new release number ✅.
+- **Publishing is a manual maintainer step** (pkgtools' `tools/repo/publish.sh`) ✅. The release
+  step keeps every published file byte for byte and refuses a published name and version whose
+  bytes differ ✅ — which is why a merged package's directory takes a new `PKGREV` for any later
+  change ([one version, one set of bytes](package-system.md#one-version-one-set-of-bytes)).
+- On a box, a published package installs with `apkg install <name>`, and a fixed one arrives with
+  `apkg upgrade` ✅.
+
+## Checklist
+
+- [ ] Branch off `upstream/master`; one topic.
+- [ ] `package.sh`: `PKG` ≤ 9 characters, SPDX `LICENSE`, `URL` and `SHA256` of the upstream
+      tarball, `SET=extra`, a fitting `CATEGORY`.
+- [ ] The payload under `/opt/amix`; shared directories `0755 root sys`; names ≤ 14 bytes or the
+      package is UFS-only; symbolic links absolute, or hard links.
+- [ ] Upstream licence text in `/opt/amix/doc/<tool>/`; manual pages in `/opt/amix/man/<sect>/`.
+- [ ] `make recipes/<name> SYSTEM=…` builds and every gate passes; no `-Wno-error`.
+- [ ] `INDEX.md` and `conf/` regenerated with both directories; `make -C build check-packages`
+      passes; `make -C build test` passes.
+- [ ] `tests/smoke.sh` written for the Bourne shell; installed, smoke-tested, `pkgchk`ed and
+      removed on an emulated Amix.
+- [ ] `README.md` gives the version choice, each configure seed and patch, and what was left out,
+      and names you as the package's maintainer.
+- [ ] `tools/privacy-check --range upstream/master..HEAD` is clean; no tool files; brief commit
+      messages.
+- [ ] The pull request says what you ran and on what (emulator, CPU, kernel line).
+
+## See also
+
+- [How amix builds a package](package-system.md).
+- [From a tarball to a .pkg](porting-walkthrough.md).
+- [Porting traps](porting-traps.md).
+- [The package repository](../how-it-works/package-repository.md) — catalogs, publishing, the
+  licence gates.
+
+## Sources
+
+- amix `CONTRIBUTING.md` (fork, branch, pull request against `master`, no squash, CI, MIT with no
+  CLA or sign-off, what never goes in, commit messages), `docs/RELEASING.md` (master never
+  rewritten, releases, package updates), `docs/ci.md` and `.github/workflows/ci.yml` (the jobs; not
+  yet required), `.github/CODEOWNERS`, `tools/privacy-check` (the five classes, `--range`, whose
+  commits are ours), at amix `caa8a427`, read 2026-11-27, and checked again at amix `2a4ea2ab`,
+  2026-11-30. ✅
+- amix `userland/packages/CONTRIBUTING.md` (rules, publishing is manual, pull requests never
+  publish), `userland/packages/README.md` and `NOTICE` (licensing), `release/README.md` (a point
+  release adds to its repository; published bytes kept), `docs/WHATS-NEW.md` 1.1.3, read
+  2026-11-27; `docs/WHATS-NEW.md` (the package update of 2026-11-29) and `build/pkg/README.md`
+  (`INSTALL_SCRIPTS`) at amix `2a4ea2ab`, read 2026-11-30. ✅
+- The review policy for package pull requests (the maintainers of amix review and merge; the
+  contributor is named as the package's maintainer in its `README.md`), first-party record,
+  2026-11-30.
+- amix `userland/pkgtools/tools/repo/payload-licence-gate.py` (stock object code in a payload),
+  read 2026-11-27. ✅
+- `tools/privacy-check --help` and an empty-range run in a fresh clone, 2026-11-27. ✅
+
+
+================================================================================
+# FILE: docs/packages/porting-traps.md
+================================================================================
+
+---
+title: Porting Traps for Amix Packages
+summary: The traps a package author meets porting software to Amix (SVR4.0, 1992) with GCC 14 — FPU instructions a 68881/68882 or an FPU-less part lacks, the 68060's missing instructions, implicit declarations as errors and amix-decls.h, the libc gaps and who owns each symbol (libamixc99, amixrt, never acompat under GCC 14), 64-bit printf, configure probes, 14-byte file names on s5, the stock kernel's 16 MiB soft limits, /dev/urandom, relative symlinks, the pre-POSIX shell, and the older traps that still hold.
+status: reviewed
+---
+
+# Porting traps for Amix packages
+
+Every trap below has stopped a real amix package or produced a wrong binary that exited 0 ✅. Each
+entry says what you see, why, and what to do, and points to the full account. The build's gates
+catch many of them; the rest are for the recipe and its `README.md` to answer. Unless an entry
+says otherwise it is about the default userland compiler, GCC 14 (`TOOLCHAIN=gcc14`) ✅. The
+traps of the period compiler, gcc 2.7.2.3, are in amix's `userland/packages/docs/porting.md` and
+on the [toolchain page](../drivers/toolchain.md).
+
+## The rule behind all of them ✅
+
+**Verify the encoding and the output, never the exit status.** A clean exit from an Amix cross
+build has proved nothing more than once, so every amix build ends in gates that read the object
+code, and every package ends in a smoke test that reads what the program prints ✅. When a
+configure answer, a flag or a patch is meant to change the build, assert that it did, in
+`post_configure` or `post_build` ✅.
+
+## Floating point and the FPU ✅ {#floating-point-and-the-fpu}
+
+- **GCC 14 builds hard-float, for the 68020 through the 68060** (`-m68020-60`), so its FPU code is
+  the 68881 instruction set ✅. A binary that uses floating point needs a 68881/68882 or an 040/060
+  FPU; on an FPU-less part (68LC040, 68LC060) it relies on the kernel's FPU emulation ✅.
+- **Never pass `-mcpu=68060` or `-m68040`**: they also emit the 040/060-only FPU forms (`fdmove`,
+  `fdadd`, …), which a 68881/68882 lacks; a GCC 14 `make` built that way died with SIGSYS on a
+  68030 with a 68882 ✅. The FPU gate refuses any such form in a payload, whatever the flags ✅.
+- **A program that only prints can still execute FPU code.** The compat `vsnprintf` saves `%fp2`,
+  so any call to `snprintf` executes an FPU instruction ✅, and the stock libc's `_doprnt` carries
+  FPU instructions on its `%e`/`%f`/`%g` paths ✅. The gate counts the FPU instructions in each
+  binary and records the number; a count of 0 means the binary runs without an FPU ✅.
+- On a stock 68030 kernel without an FPU, an FPU instruction is not SIGFPE: see
+  [quirk 74](../how-it-works/quirks.md#74-no-fpu-signal-panic) ✅.
+- **`atof`/`strtod` drift above about 1e50**, and `DBL_MAX` parses catastrophically wrong ✅ (amix
+  `porting.md` §3.5, measured on the box). Whether that is stock libc or the FPU emulation is
+  unresolved 🔴. A package that parses large floating-point text says so in its description, or
+  brings its own parser.
+
+## The 68060's missing instructions ✅
+
+The 68060 dropped the 64-bit `MUL.L`/`DIV.L` forms and `movep`, `cmp2`, `chk2` and `cas2`; Amix
+kills a process that uses them rather than emulate them ✅. GCC 14 at `-m68020-60` never emits the
+64-bit multiply and divide forms ✅. The strict 68060 gate checks every file, archive and rolled
+datastream with three scanners ✅. When a scanner cannot size a GCC 14 switch table, it loses step
+and reports table words as instructions: amix's `libjpeg` compiles the one file that does so with
+`-fno-jump-tables` ✅. [Checking for the 68060](../drivers/toolchain.md#checking-for-the-68060-check-68060-safepy)
+has the scanner.
+
+## Implicit declarations are errors ✅
+
+GCC 14 compiles gnu17, where an implicit function declaration is an **error** ✅. The Amix headers
+declare none of `socket`, `connect`, `select`, `syslog`, `gethostname`, `fchmod`,
+`getrlimit`/`setrlimit`, `seteuid`/`setegid` and others, so ordinary network and file code stops
+compiling ✅. The fix is a prototype: add `-include $AMIX_GCC14_DECLS` (amix's
+`build/pkg/common/gcc14/amix-decls.h`), in `MAKE_CFLAGS` when configure must not see it ✅. **Never
+`-Wno-error`**: an undeclared call that compiles is the old K&R trap, where a `double` passes
+through an undeclared function as garbage, and the gates fail a build whose `make.log` shows a
+`-Wno-error` ✅. A header Amix has but the program includes only on systems it knows, such as
+`<utime.h>`, can be added with `-include` ✅ (run: the UnZip example in the
+[walk-through](porting-walkthrough.md#7-build-and-read-the-gates-when-it-stops-run)).
+
+## The header gate under GCC 14 ✅
+
+Amix's headers show a different API depending on `__STDC__`. GCC 14's fixincludes rewrote that gate
+to `!defined(__STRICT_ANSI__)`, so in a gnu17 compile the headers show their **full** view
+(`sigset_t`, `sigsetjmp`, the POSIX signal API), which the period compiler never saw without
+`-D_POSIX_SOURCE` ✅. `-std=c17` restores the strict view ✅. So configure answers can differ from a
+period build's; amix diffs each ported recipe's `config.h` against the period one ✅. The
+three-key matrix of `-U__STDC__`, `-D_POSIX_SOURCE` and `-D_XOPEN_SOURCE` in amix's `porting.md`
+§2.4.1 is the **period** compiler's.
+
+## Configure probes ✅
+
+- Configure runs **on the build host**, as a cross-configure with `--host=m68k-cbm-sysv4`; its
+  run-tests cannot execute, so each must be answered with an `ac_cv_…` seed in `pre_configure`,
+  and each seed justified in a comment ✅. Seed the answers that are wrong, and record the ones you
+  deliberately did not seed ✅.
+- Probes of the era call functions they never declare, which GCC 14 would fail on the declaration;
+  the configure run alone gets `AMIX_CONFIGURE_LENIENT`, so each probe is decided by the linker.
+  The build itself is strict ✅.
+- **Prefer link tests to compile tests, and check the result**: assert in `post_configure` that
+  `config.h` says what the target has. amix's `grep` refuses a `HAVE_STRINGS_H`, since Amix has no
+  `<strings.h>` and that answer means a probe read the host's headers ✅.
+- Pass tool paths explicitly (`ed_PROGRAM=/usr/bin/ed`): `AC_PATH_PROG` probes the build host ✅.
+- Some functions exist only as `static` wrappers in the headers (`stat`, `lstat`, `fstat`, `mknod`
+  around `_xstat` and friends), so a link probe calls them absent: tar's configure said no `lstat`
+  and archived what every symlink points at, until the recipe seeded `ac_cv_func_lstat=yes` ✅.
+  The opposite lie happens too: `valloc` and `_sys_siglist` are declared but not exported ✅.
+- A `HAVE_*`/`NO_*` macro can silently remove a feature instead of failing: zlib's configure,
+  not seeing `vsnprintf`, switched `gzprintf` to unbounded `vsprintf` ✅. Check the artifact
+  (`nm`), not the configure log ✅.
+- There is no pkg-config on the build container; a recipe brings its own m4 macros ✅. The host
+  tools whose output Amix reads (`gencat`, `bdftopcf`, `mkfontdir`, `imake`, `makedepend`) come
+  from amix's `build/hosttools`; autoconf 2.71, automake 1.16.5 and libtool 2.4.7 are the
+  container's ([amix `docs/build-tools.md`](https://github.com/amigaux/amix/blob/master/docs/build-tools.md)) ✅.
+
+## The libc gap, and who owns each symbol ✅
+
+Stock Amix's libc is a 1990–1992 SVR4.0 surface ✅. Under GCC 14 **one owner per symbol** holds ✅:
+
+| Symbol | Owner under GCC 14 |
+|---|---|
+| `snprintf`, `vsnprintf`, `usleep`, `strcasecmp`, `strncasecmp`, `strsignal`, `__cxa_atexit` | `libamixc99`, the toolchain's runtime, linked into every binary by the specs; the fixed headers declare them |
+| `gettimeofday` | the static member of `usr/ccs/lib/libc.so` that `-lc` reaches |
+| `setenv`, `unsetenv`, `mkstemp` | **no owner**: a recipe that needs them carries a shim |
+| sockets | `-lsocket -lnsl`, in that order |
+
+- **`acompat` (libamixcompat) is never linked into a GCC 14 port**; it is the period toolchain's
+  shim, and the compat gate fails a build whose link line names it ✅.
+- **`amixrt`** is the base package holding `/usr/lib/libamixrt.so.1`: `libamixc99` built
+  position-independent, plus what `libc.so.1` does not export. A program linked against a GCC 14
+  shared library needs it, and a shared variant declares a floor such as `amixrt>=1.0-5` ✅.
+- **`getpwnam()` crashes on its first call in the stock shared libc** ✅. amix's harness carries
+  `build/pkg/common/amix-pwgr.c`, which defines the four passwd and group lookups as small
+  `/etc/passwd` parsers linked into the executable; the build asserts they are defined, not
+  imported ✅. Any tool that maps a uid to a name (`ls -l`, `ps`, `tar`) meets this.
+- **No POSIX `regcomp`/`regexec`** in the stock libraries ✅. Bundle a regex (grep's
+  `--with-included-regex`, asserted), use the `regex` package (Henry Spencer's library), or use
+  `regcmp` from `libgen.a` where the program already has a backend for it ✅.
+- **Curses**: the sysroot has SVR4 curses/terminfo as a static `libcurses.a` in `/usr/ccs/lib`,
+  and the `ncurses` package (6.6, static) is in amix for programs that need ncurses ✅.
+- **`/proc` is 37 `PIOC*` ioctls**, not text files, and `nlist()` returns an alignment instead of an
+  address for a COMMON kernel symbol, reporting success: a tool that reads `/proc` or kernel
+  statistics is a rewrite, not a port ✅ ([toolchain](../drivers/toolchain.md#svr4-proc-is-37-pioc-ioctls-not-linux-style-text-files),
+  [load averages](../how-it-works/load-averages.md)). `SVR4` is not predefined, because it sends
+  some code down that route ✅.
+- The [porting surface](../drivers/toolchain.md#the-porting-surface-libc-and-library-gaps-modern-c-assumes)
+  on the toolchain page has the rest: `vfork`, pseudo-terminals, the stock `libm.a`.
+
+## 64-bit integers and printf ✅ {#64-bit-integers-and-printf}
+
+- **libc's `printf`, `fprintf`, `sprintf` and `vfprintf` treat `ll` as `l`**: the high word prints
+  and every later argument is 4 bytes out of step ✅. Only the compat `snprintf`/`vsnprintf` are
+  right ✅. The ll-printf gate fails a binary that imports a libc `printf` function and carries an
+  `ll`/`j`/`q`/`L` integer conversion, unless the recipe has reviewed it and says why in
+  `AMIX_LL_PRINTF_REVIEWED` ✅.
+- **`off_t` is 32 bits**; there is no large-file interface. Keep `-D_FILE_OFFSET_BITS=64` out of the
+  build (amix's `bzip2` asserts it), and switch off a program's 64-bit file code (UnZip's
+  `NO_LARGE_FILE_SUPPORT`, `NO_ZIP64_SUPPORT`) ✅.
+- `long double` I/O (`%Lf`) mis-steps 🟡.
+
+## File names: 14 bytes on s5, 9 for a package ✅
+
+- **s5**, one of Amix's two disk filesystems, keeps 14 bytes of a name ✅. The roll marks a package
+  whose object names do not all fit as UFS-only (`APKG_FSTYPE=ufs`), and apkg refuses to install it
+  on s5 ✅; within the limit, no two names in one directory may share their first 14 bytes ✅.
+  `python3` is UFS-only for its `__pycache__` names ✅.
+- A **manual page** name is at most 14 bytes ✅; a prototype **class** name is 1–12 characters, so
+  its `i.<class>` script fits ✅.
+- **`PKG`, the package instance, is at most 9 characters**: the stock `pkgadd` drops a longer name
+  without a word ✅. When the catalog name is longer (`diffutils` → `diffutil`), `pkgmeta` writes
+  the `names.conf` line ✅.
+- A prototype cannot represent a path with a space, `=` or `$` ✅.
+
+## Resource limits: 16 MiB on a stock kernel ✅
+
+The stock 1992 kernel sets the soft and hard data limits, the stack limits and the virtual memory
+limits to **16 MiB** (`0x1000000`), and the soft open-file limit to 64 (master file `kernel` in
+amix-system's `usr/sys/master.d`) ✅. The amix kernels since 2026-11-01 (the 68030 cut
+68030-261101-68 and the 68040/68060 cut 68060-261101-56, so every 1.1 kernel) make the soft data
+and virtual memory limits unlimited and keep a **16 MiB soft stack** ✅. A package that needs more
+than 16 MiB of data says so: on a stock kernel it fails to grow there ✅. The login file-size limit
+is raised by `amix-base` (`ULIMIT=4194303` in `/etc/default/login`) ✅.
+
+## Random numbers: `/dev/urandom` ✅
+
+Stock Amix has no random device ✅. Amix 1.1 has one in the **`random`** module, a package in the
+1.1 repository for both kernel lines (`c 48`: `/dev/random` minor 0, `/dev/urandom` minor 1;
+ChaCha20, never blocking, the seed kept across reboots) ✅. A package that reads `/dev/urandom` (dropbear, CPython's hash seeds and `os.urandom`)
+needs it ✅. **prngd** is something else: an entropy daemon speaking the EGD protocol on a unix
+socket, for software that can use one; it provides no device ✅. A program should fail clearly, or
+fall back as amix's `python3` wrapper does, when the device cannot be read ✅.
+
+## Packaging traps ✅
+
+- **The stock `pkgadd` corrupts a relative symbolic-link target**: it prepends the install root, so
+  `../local/bin/patch` becomes `/../local/bin/patch`, and it reports success ✅. Use absolute
+  targets or hard links (`l`) ✅. libtool's relative `.so` links must be rewritten in `stage`, as
+  amix's `libjpeg` does ✅.
+- **Shared directories are `0755 root sys` in every package**; the stock `pkgadd -n` stops on a
+  shared directory whose attributes differ from the registered ones ✅.
+- **An object whose class is not in pkginfo's `CLASSES` is skipped without a word** by the stock
+  `pkgadd`; the roll refuses such a package ✅
+  ([package management](../how-it-works/package-management.md#unlisted-class-skipped)).
+- **A `BASEDIR` line stops the stock `pkgadd`**; amix packages use absolute paths ✅
+  ([package management](../how-it-works/package-management.md#basedir-stops-stock-pkgadd)).
+- **Prefer pure file payloads**: amix's porting notes still call SVR4 install scripts under the
+  1992 shell unproven ✅. Where a prototype line cannot say it, `INSTALL_SCRIPTS` names the
+  package's own `preinstall`, `postinstall`, `preremove` or `postremove`; `request` and
+  `checkinstall` are refused, and such a package installs without questions only through apkg's
+  engine, not the stock `pkgadd` ✅ ([install scripts](package-system.md#install-scripts)). A boot
+  step goes in `/etc/init.d` with its run-level links in the permitted bands, never under
+  `/etc/rc.d` ✅.
+- **No `.la` and no `.pc` files**: libtool's `.la` names the build tree, and Amix has no
+  pkg-config ✅.
+- **The `NEEDED` name of a shared library is a file**: libtool's `libfoo.so.N.M.K` is renamed to
+  the soname, with `libfoo.so` a link to it, as `libc.so.1` is ✅.
+
+## Scripts that run on the box ✅
+
+`/bin/sh` on Amix predates POSIX ✅. A smoke test, a wrapper or a boot step uses backticks (no
+`$(…)`), `expr` (no `$((…))`), no `local`, no arrays, no `printf(1)` and no `grep -q` ✅. `while read
+… done < file` runs in a subshell, `mkdir -p` fails on an existing leaf, and `wc -c` pads its
+number ✅ ([toolchain](../drivers/toolchain.md#the-pre-posix-binsh-caveat)). Stock `sed` drops a final
+line with no newline ([quirk 88](../how-it-works/quirks.md#88-sed-drops-unterminated-line)) ✅.
+
+## Transfers and the box ✅
+
+- FTP `put` to the box is reliable; `get` from it is not above about 1 KB ✅.
+- The box has no `md5` or `cksum`; `sum -r` is the digest, so print it on the host at build time
+  (the build log lists `sum-r` for every binary) ✅.
+- SVR4 `inetd` disables a service for 10 minutes after 40 connections in 60 seconds: hold one
+  session open for a batch of commands ✅.
+- A `TZ` without a leading colon crashes every `localtime()` caller, and `TZ` is parsed in place
+  ([quirk 89](../how-it-works/quirks.md#89-tz-parsed-in-place)) ✅.
+
+## See also
+
+- [How amix builds a package](package-system.md) — the gates and the rules.
+- [From a tarball to a .pkg](porting-walkthrough.md) — three of these traps met in one build.
+- [The toolchain](../drivers/toolchain.md) — both compilers, their defects, the porting surface.
+- [Quirks](../how-it-works/quirks.md) — the platform's numbered traps.
+
+## Sources
+
+- amix `build/pkg/common/gcc14-env.sh` (the GCC 14 environment and gates: CPU and FPU flags,
+  predefines, the header gate under fixincludes, implicit declarations, lenient configure, one owner
+  per symbol, 64-bit printf, the 68060 and FPU gates) and `build/pkg/common/gcc14/amix-decls.h`,
+  at amix `caa8a427`, read 2026-11-27. ✅
+- amix `userland/packages/CONTRIBUTING.md`, `docs/porting.md` (§3 the OS surface, §3.5 float
+  parsing, §3.6 the shell, §4 versions, §4.1 a real cross-configure, §7 transfers and inetd),
+  `docs/recipes.md` (symlink targets, the D4 gate) and `docs/man-pages.md`; the recipes and
+  READMEs of `grep`, `tar`, `zlib`, `bzip2`, `libjpeg`, `python3`, `dropbear` and `prngd`,
+  read 2026-11-27. ✅
+- amix `build/pkg/README.md` (the s5 gate, class names, `PKG` length) and `docs/build-tools.md`,
+  read 2026-11-27. ✅
+- amix-system `988b0f8` `usr/sys/master.d/kernel` (the stock rlimit table); amix
+  `kernel/k30/CHANGELOG.md` 2026-11-01 and `kernel/k30/build-cross-kernel.sh` (`--stock-proc-limits`),
+  `kernel/port/pkg/kernel-k46-m/pin.sh` (cut -56), `userland/base/CHANGELOG.md` 2026-10-31
+  (`ULIMIT`), read 2026-11-27. ✅
+- amix `kernel/modules/random/README.md` (the devices and generator), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` (`INSTALL_SCRIPTS`),
+  `userland/packages/CONTRIBUTING.md` rule 5 and `docs/porting.md` (install scripts still
+  unproven); the other entries checked again there. ✅
+- [Toolchain](../drivers/toolchain.md), [quirks](../how-it-works/quirks.md) and
+  [package management](../how-it-works/package-management.md) on this site, for the entries they
+  cover in full. ✅
+
+
+================================================================================
+# FILE: docs/packages/llm/package-guide.md
+================================================================================
+
+---
+title: Porting a Package with an LLM Tool
+summary: What to give an LLM coding tool (Claude Code, Codex and the like) before it ports a package to amix — the documents to read, the recipe shape it must follow, the build in amix's container, the gates as the judge rather than the exit status, the emulator test, the pull request, and how to report — with the mistakes such tools make on SVR4.0.
+status: reviewed
+---
+
+# Porting a package with an LLM tool
+
+This page is for a developer who wants an LLM coding tool, such as Claude Code or Codex, to do much
+of the work of porting a package to amix. The tool will write a plausible recipe for any Unix.
+Amix is SVR4.0 from 1992 with a 1991 libc, and the defaults a tool brings from Linux are wrong
+there in ways that compile cleanly, so it needs grounded documents and a judge it cannot argue
+with. amix provides both: its documents, and gates that read the object code ✅. Give it the
+[AGENTS.md template](agents-template.md) so the rules bind every session.
+
+The human pages come first: [how amix builds a package](../package-system.md),
+[the walk-through](../porting-walkthrough.md), [sending a package](../pull-request.md) and
+[porting traps](../porting-traps.md). This page says how to hand them to a tool.
+
+## 1. What to point the tool at
+
+| Source | What the tool gets from it |
+|---|---|
+| This site's [`llms.txt`](https://grimoire.amigaux.org/llms.txt) and `llms-full.txt` | the platform facts, each with a confidence tag |
+| amix `build/pkg/README.md` | the recipe shape and every `package.sh` key |
+| amix `build/pkg/pkgbuild.sh` (its header) | the hooks and variables a `build.sh` may use |
+| amix `build/pkg/common/gcc14-env.sh` (its header) | what GCC 14 changes and what each gate refuses |
+| amix `userland/packages/CONTRIBUTING.md` | the eight rules every recipe follows |
+| amix `userland/packages/docs/` | porting, coexistence, man pages, the traps behind the recipes |
+| two existing recipes close to the job | `grep` for a configure build, `bzip2` for a plain Makefile, `libjpeg` for libtool and a shared library |
+
+Tell it to read before writing, and to name the file behind each decision in the recipe's
+`README.md`. Tell it that facts from Linux, the BSDs and later SVR4 releases do not carry over: if
+the documents do not say it, it is a question to test.
+
+## 2. The shape of the work
+
+A port is one directory, built by amix's driver ✅. The tool writes, in this order:
+
+1. `package.sh` (assignments only) with the upstream URL and the sha256 **it computed from its
+   own download**, never one it remembers;
+2. `build.sh` with only the hooks it needs;
+3. the `prototype`, by hand, matching what `stage` installs;
+4. `patches/` if needed, each with its reason in its header;
+5. `tests/smoke.sh` in pre-POSIX Bourne shell;
+6. `README.md`: the version choice, each seed and patch and why, what was left out.
+
+Then it regenerates `INDEX.md` and `conf/` with **both** packages directories and runs
+`make -C build check-packages` ([walk-through §8](../porting-walkthrough.md#8-regenerate-the-index-and-run-the-packages-check-run)).
+
+## 3. The build is amix's container, and the gates are the judge
+
+```sh
+make tools SYSTEM=../amix-system
+make recipes/<name> SYSTEM=../amix-system
+```
+
+The tool builds only this way: no cross compiler of its own, no host gcc, no other flags than the
+harness's ✅. When a build stops, the reason is in `out/build/userland/<name>.log`, and the tool
+reads that log rather than guessing. When it passes, the log's gate lines (`CLEAN`, `D4 ok`,
+`FPU`, `NEEDED ok`, `LLPRINTF ok`) go into the report.
+
+The mistakes LLM tools make here, and what the harness answers:
+
+| The tool's instinct | What happens on amix |
+|---|---|
+| silence an error with `-Wno-error` or `-w` | the gates fail a build whose `make.log` shows `-Wno-error`; declare the function (`-include $AMIX_GCC14_DECLS`) ✅ |
+| add `-mcpu=68060`, `-m68040` or `-march` "for speed" | 040/060-only FPU forms SIGSYS on a 68881/68882; the FPU gate refuses them ✅ |
+| `-D_FILE_OFFSET_BITS=64`, `%lld`, `%jd` | 32-bit `off_t`; libc's printf mishandles `ll`, and the ll-printf gate fails the binary ✅ |
+| link `-lacompat` for `snprintf` | `libamixc99` already owns it; the compat gate fails a GCC 14 link that names acompat ✅ |
+| a relative symlink in the payload | the stock `pkgadd` corrupts it; use an absolute target or a hard link ✅ |
+| trust configure's `config.h` | probes can read the host; assert the answers in `post_configure` ✅ |
+| assume `/dev/urandom`, `/proc/<pid>/stat`, `regcomp`, `setenv`, `mkstemp` | none is in stock Amix; see [porting traps](../porting-traps.md) ✅ |
+| edit `INDEX.md` or `conf/` by hand | they are generated; `check-packages` fails until regenerated ✅ |
+| a smoke test in bash | the box's `/bin/sh` is pre-POSIX: backticks, `expr`, no `grep -q` ✅ |
+| "the build exited 0, so it works" | proves nothing on this platform; the gates and the smoke test decide ✅ |
+
+## 4. Test on an emulator, through apkg
+
+The tool can prepare everything for the box: the private repository on the host
+(`gen-catalog.py -o R R/pkgs`), the private `apkg.conf`, and the staged smoke test
+([walk-through §10](../porting-walkthrough.md#10-test-on-an-emulated-amix)). Whether it drives the
+emulator itself depends on your setup; the [real hardware page](../../drivers/llm/real-hardware.md)
+of the driver guide covers giving a tool access to a box and what stays the human's. Commands sent
+to the box are short (the console truncates a canonical line at about 256 characters), and the tool
+holds one telnet session for a batch, since SVR4 `inetd` shuts a service off for 10 minutes after
+40 connections in a minute ✅.
+
+## 5. The pull request is yours
+
+The tool may prepare the branch and the commits; opening the pull request, and what it says, is the
+contributor's act, and the maintainers of amix review and merge it
+([sending a package](../pull-request.md#review-and-merge)). Before you open it:
+
+- run `tools/privacy-check --range upstream/master..HEAD`;
+- keep the tool's own files (`AGENTS.md`, `CLAUDE.md`, `.claude/`) out of the branch: amix carries
+  none, and the privacy check refuses them in the maintainers' commits ✅;
+- commit messages are brief, say what changed, and carry no AI attribution lines (no
+  `Co-Authored-By` for a tool, no "generated with"): the privacy check refuses those in the
+  maintainers' commits too ✅, and amix keeps a contributor's commits exactly as written;
+- the pull request says what was run and on what: the build's gate lines, the emulator and its CPU,
+  the smoke test's output.
+
+## 6. How to report
+
+Ask the tool to end each session with:
+
+- **what changed** (files) and **what was run** (commands), with the gate lines and the smoke
+  test's verdict;
+- **which facts it relied on**, with the page or file and its tag; a 🟡 or 🔴 fact named as such;
+- **what it did not do** or could not check, plainly.
+
+A finding about the platform that the documents lack (a missing declaration, a libc function that
+misbehaves) belongs in the recipe's `README.md` and in an issue or discussion on amix.
+
+## See also
+
+- [An AGENTS.md for a package port](agents-template.md).
+- [Writing an Amix driver with an LLM tool](../../drivers/llm/driver-guide.md) — the same approach
+  for drivers.
+- [Porting traps](../porting-traps.md).
+
+## Sources
+
+- amix `build/pkg/README.md`, `build/pkg/pkgbuild.sh`, `build/pkg/common/gcc14-env.sh`,
+  `userland/packages/CONTRIBUTING.md`, `userland/packages/docs/porting.md` (§3.6 the shell, §7 the
+  console and inetd), `tools/privacy-check` (classes 2 and 5), `CONTRIBUTING.md` (contributors'
+  commits kept as written), at amix `caa8a427`, read 2026-11-27; checked again at amix
+  `2a4ea2ab`, 2026-11-30. ✅
+- The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅
+
+
+================================================================================
+# FILE: docs/packages/llm/agents-template.md
+================================================================================
+
+---
+title: An AGENTS.md for a Package Port
+summary: A ready-to-copy AGENTS.md for porting a package to amix with an LLM coding tool — read the grimoire and amix's packaging documents first, the recipe shape, build only in amix's container, the gates decide, no -Wno-error or CPU flags, the stock shell for anything on the box, regenerate the index, keep tool files out of the branch, brief commits, and how to report — with the reason behind each rule.
+status: reviewed
+---
+
+# An AGENTS.md for a package port
+
+LLM coding tools read a file at the start of a session: `AGENTS.md` for Codex and most others,
+`CLAUDE.md` for Claude Code (which can simply point at `AGENTS.md`). For a package port, keep that
+file **in your own working directory beside the amix clone, not in the amix branch**: amix carries
+no tool files ✅. Copy the template, fill in the bracketed parts, and the rules of the
+[LLM package guide](package-guide.md) bind every session. The reasons are
+[below the template](#why-each-rule).
+
+## The template
+
+````markdown
+# AGENTS.md — rules for AI coding tools porting a package to amix
+
+The job: port [program and version] to Amiga UNIX (Amix), the SVR4.0 system for 68030 and
+68040/68060 Amigas, as an amix package in userland/packages/[name]. The amix clone is
+[path]; amix-system is [path]. Follow these rules exactly.
+
+## 1. Read before you write
+
+- Platform facts come from the Amix grimoire, https://grimoire.amigaux.org: start at llms.txt,
+  search llms-full.txt. Its packages section is the guide for this job.
+- Trust its confidence tags: ✅ verified, 🟡 reported, 🔴 unverified. Rely on ✅; say so when
+  you rely on 🟡; never raise a tag.
+- In amix read: build/pkg/README.md, the header of build/pkg/pkgbuild.sh, the header of
+  build/pkg/common/gcc14-env.sh, userland/packages/CONTRIBUTING.md and userland/packages/docs/.
+  Use userland/packages/[grep | bzip2 | libjpeg] as the pattern.
+- Facts from Linux, the BSDs or later SVR4 releases do not carry over. If the documents do not
+  say it, test it.
+
+## 2. The recipe
+
+- One directory: package.sh (assignments only), build.sh (hooks only), a hand-written
+  prototype, patches/ (each with its reason in its header), tests/smoke.sh, README.md.
+- The source is fetched by URL and checked by sha256. Compute the sha256 from your own
+  download. Never commit an upstream tree, a tarball, a binary or a .pkg.
+- PKG at most 9 characters. LICENSE as SPDX. The payload under /opt/amix; the upstream
+  licence text in /opt/amix/doc/[name]/; man pages in /opt/amix/man/<sect>/<name>.
+- Shared directories are `d none <path> 0755 root sys`. Names fit 14 bytes. Symbolic links
+  have absolute targets, or use hard links.
+- README.md says why: the version chosen, each configure seed and patch, what was left out.
+
+## 3. Build only in amix's container
+
+- `make tools SYSTEM=[amix-system]`, then `make recipes/[name] SYSTEM=[amix-system]`.
+  Never build or install a cross compiler, never use the host's gcc.
+- Use $CC and $AMIX_CFLAGS as the harness sets them. Never add -mcpu, -m68040, -m68060 or
+  -march. Never add -Wno-error or -w: declare a missing function with
+  `-include $AMIX_GCC14_DECLS` or the right header.
+- No -D_FILE_OFFSET_BITS=64; no %lld or %jd through libc's printf. Never link acompat.
+- A build that exits 0 proves nothing. Read out/build/userland/[name].log: the gate lines
+  decide. Assert in post_configure/post_build every answer a seed or flag was meant to give.
+- After any package.sh change: `python3 -I build/pkg/pkgmeta index userland/packages
+  userland/base/pkg -o userland/packages/INDEX.md`, `python3 -I build/pkg/pkgmeta fragments
+  userland/packages userland/base/pkg -o userland/packages/conf`, then
+  `make -C build check-packages`. Never edit INDEX.md or conf/ by hand.
+- Any commit to the package directory moves its epoch. A changed package takes a new PKGREV;
+  a change that must not move the bytes (a README line) needs SOURCE_EPOCH set in package.sh
+  first.
+
+## 4. Anything that runs on the box
+
+- /bin/sh is pre-POSIX: backticks, expr, no $(...), no $((...)), no local, no arrays, no
+  printf(1), no grep -q. smoke.sh checks what the program prints, and ends in one PASS or
+  FAIL line.
+- Keep each command sent to the box short (under 200 bytes); push a script for anything
+  longer. Hold one telnet session for a batch: inetd shuts a service off after 40
+  connections in a minute.
+- The box's digest is `sum -r`. Copy files in binary mode.
+
+## 5. Commits and the branch
+
+- Brief commits: an imperative subject of at most 72 characters, saying what changed; a body
+  only for facts the diff cannot show. No Co-Authored-By for a tool, no "generated with".
+- Never commit AGENTS.md, CLAUDE.md or .claude/ into amix.
+- Run `python3 tools/privacy-check --range upstream/master..HEAD` before the branch is pushed.
+- Do not push and do not open a pull request; [the contributor] does.
+
+## 6. Reporting
+
+End every session with: what changed (files); what was run (commands) with the gate lines
+and the smoke test's verdict; the facts relied on, with page or file and tag; what was not
+done or could not be checked.
+````
+
+## Why each rule
+
+| Rule | Reason |
+|---|---|
+| Grimoire and amix documents first | Amix's lore is often wrong, and the documents are grounded and tagged ([writing for LLMs](../../contributing/writing-for-llms.md)) ✅ |
+| sha256 from your own download | the fetcher verifies the digest before extracting; a remembered digest is a guess ✅ |
+| `PKG` ≤ 9, 14-byte names, `0755 root sys`, absolute links | the stock `pkgadd` drops a long instance silently, s5 keeps 14 bytes, `pkgadd -n` stops on differing shared directories, and it corrupts relative link targets ✅ ([porting traps](../porting-traps.md#packaging-traps)) |
+| Container only, harness flags only | the build container carries the pinned toolchains, and the gates check the pins and the flags (`-mno-strict-align` on every compile) ✅ |
+| No `-mcpu=68060` or `-m68040` | they emit 040/060-only FPU forms that SIGSYS on a 68881/68882 ✅ |
+| No `-Wno-error` | an undeclared call that compiles passes arguments wrongly; the gates refuse it ✅ |
+| No 64-bit offsets or `%lld` | 32-bit `off_t`; libc's printf treats `ll` as `l` ✅ |
+| Never acompat | under GCC 14 each compat symbol has one owner, `libamixc99` ✅ |
+| Exit status proves nothing | the toolchain history has silent miscompiles; the gates read the object code ✅ |
+| Regenerate with both directories | they are one catalog; CI's `check-packages` compares both ✅ (run) |
+| New `PKGREV`, or a pinned `SOURCE_EPOCH` | one version names one set of bytes, and the epoch moves with any commit to the directory unless `SOURCE_EPOCH` holds it (rule 8 of amix's packages `CONTRIBUTING.md`) ✅ |
+| Pre-POSIX shell on the box | `/bin/sh` predates POSIX ✅ |
+| Short commands, one session | the console truncates canonical input at about 256 characters, and `inetd` throttles at 40 connections a minute ✅ |
+| Brief commits, no attribution, no tool files | amix's commit rules; the privacy check's classes 2 and 5 ✅ |
+| The contributor opens the pull request | it is a public act, and the pull request should say what was run ✅ |
+
+## See also
+
+- [Porting a package with an LLM tool](package-guide.md).
+- [An AGENTS.md for a driver repository](../../drivers/llm/agents-template.md).
+- [Sending a package](../pull-request.md).
+
+## Sources
+
+- amix `CONTRIBUTING.md`, `build/pkg/README.md`, `build/pkg/pkgbuild.sh`,
+  `build/pkg/common/gcc14-env.sh`, `userland/packages/CONTRIBUTING.md`,
+  `userland/packages/docs/porting.md` (§3.6, §7) and `tools/privacy-check`, at amix `caa8a427`,
+  read 2026-11-27; checked again at amix `2a4ea2ab` (the `pkgmeta index` command in full, rule 8 on
+  the epoch), 2026-11-30. ✅
+- The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅
+
+
+================================================================================
 # FILE: docs/boot-disks/anatomy-boot-adf.md
 ================================================================================
 

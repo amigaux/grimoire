@@ -109,6 +109,13 @@ nav:
       - "Case study: Z3660 ethernet (zen0)": drivers/z3660-ethernet-driver.md
       - "Case study: ZZ9000 ethernet (zzn0)": drivers/zz9000-ethernet.md
       - "Case study: Z3660 piscsi SCSI": drivers/z3660-scsi-driver.md
+  - Contributing packages:
+      - How amix builds a package: packages/package-system.md
+      - "From a tarball to a .pkg": packages/porting-walkthrough.md
+      - Sending a package: packages/pull-request.md
+      - Porting traps: packages/porting-traps.md
+      - "With an LLM tool: the guide": packages/llm/package-guide.md
+      - "With an LLM tool: AGENTS.md template": packages/llm/agents-template.md
   - Boot & install disks:
       - Boot floppy anatomy: boot-disks/anatomy-boot-adf.md
       - Root floppy anatomy: boot-disks/anatomy-root-adf.md

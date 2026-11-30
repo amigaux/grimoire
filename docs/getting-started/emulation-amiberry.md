@@ -88,6 +88,11 @@ Amiberry 8.x added a real **A2065** Ethernet backend (TAP / PCAP), so an Amiberr
 genuine host on your LAN — static IP, gateway, DNS, internet. Full verified recipe:
 **[Putting Amix on your real LAN](networking-on-the-lan.md)**.
 
+Amiberry also emulates the **MNT ZZ9000's ethernet** (`zz9000_net=`, `zz9000_int2=`), which Amix
+drives with the `zz9knet` module as `zzn0`. The emulation behaves as the card's 2.8 firmware line,
+not MNT's own, so it tests a driver's 2.8-line path only ✅
+([ZZ9000 ethernet driver](../drivers/zz9000-ethernet.md#testing-in-emulation)).
+
 ## Running an A4091 under Amiberry
 
 Amiberry 8.x can also emulate the **A4091** — Commodore's Zorro III SCSI-2 host adapter built on the
@@ -234,6 +239,7 @@ instance <n>` when it falls back, unless its IPC logging is off).
 - The amigaux 1.0 emulator requirement (Amiberry 8.3.0 or newer; older versions corrupt data under paging) — amix `media/docs/public-classic-README.txt` and the [amigaux.org emulator install page](https://amigaux.org/install/emulator/); the 1.0 configs were accepted on stock Amiberry v8.3.0 (amix `media/docs/releases/1.0.md`, "Emulator acceptance (Amiberry)").
 - Research brief §2 (tape ID 4 hard-coded; disk ID 6 by convention) and §9 (`dd … /dev/rmt/4hn | cpio` install flow).
 - [BlitterStudio/amiberry](https://github.com/BlitterStudio/amiberry) project repository.
+- The ZZ9000 ethernet emulation: Amiberry `src/zz9000.cpp`, `src/include/zz9000_net_protocol.h` and `docs/zz9000-net.md` (since PR #2356, 2026-09-25), read in a build that merges v8.4.2, and the amix `kernel/drivers/zz9knet` README and `docs/facts.md` F11 (2026-11-30) ✅.
 - The A4091-on-Amix project, now amix [`kernel/drivers/a4091`](https://github.com/amigaux/amix/tree/master/kernel/drivers/a4091) (formerly amix-a4091) — its `README.md` (Amiberry-proven on A3000/ECS and A4000/AGA profiles; `amix-a4091-boot-aga.uae` with a Kickstart 3.0 A4000 ROM for root on the A4091, `amix-dbg.uae` for the A3000 + A4091 case) and the sample configs at its root (`amix-a4091-boot.uae`, `amix-a4091-boot-aga.uae`, `amix-dbg.uae`), reproduced locally ✅; A4091 product id `0x02020054` verified in `src/a4091-blk.c`. The A3000(ECS)/A4000(AGA) Kickstart matrix, including the KS 2.04 white screen on AGA: first-party record, 2026-06-05 ✅. Screenshot wrapper: [`tools/amishot.sh`](https://github.com/amigaux/grimoire/blob/master/tools/amishot.sh).
 - [A4091/a4091-software](https://github.com/A4091/a4091-software) — the A4091 autoboot ROM (`amiga-boot-a4091.rom`) and the `ncr53cxxx` SCRIPTS assembler.
 - The **Installer-NG** blank-disk→bootable-install work (Installer-NG, now amix `media/`; apkg, now amix `userland/pkgtools`; first-party record, 2026-07-22/24), on Amiberry and a real A4000+Z3660 (install-run captures, s5/UFS state reads, and the on-metal digest attestation) ✅ (🟡 where tagged).

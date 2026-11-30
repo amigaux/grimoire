@@ -102,6 +102,7 @@ Case studies: [va2000](drivers/case-studies/va2000.md) ·
 [mesa 3.1](drivers/case-studies/mesa31.md) ·
 [A4091 / 53C710 SCSI](drivers/a4091-53c710-driver.md) ·
 [Z3660 ethernet (zen0)](drivers/z3660-ethernet-driver.md) ·
+[ZZ9000 ethernet (zzn0)](drivers/zz9000-ethernet.md) ·
 [Z3660 piscsi SCSI](drivers/z3660-scsi-driver.md)
 
 ### Custom boot & install disks

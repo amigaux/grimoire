@@ -6,7 +6,7 @@ status: draft
 
 # Major-Number Registry
 
-**Pick a character major in 57–67 or 69.** Everything below 57 is either stock, claimed by a
+**Pick a character major in 58–67 or 69.** Everything below 58 is either stock, claimed by a
 community driver or the 1.1 module line, or a trap; 70 and above does not exist without editing the array bounds. That one
 sentence is the whole answer — the rest of this page is the evidence, the other three namespaces
 nobody tracks, and the two collisions that already exist in the wild.
@@ -92,14 +92,15 @@ between the two shows **five hunks, all of them hydra** — so both trees agree 
 | **54** | **`paula`** — the Paula audio module of 1.1 | community | claimed ✅ (1.1 registry) |
 | **55** | **`zz9ksvc`** — the ZZ9000/Z3660 service channel module (amigaux, `kernel/modules/zz9ksvc`, `/dev/zz9ksvcN`) | community | claimed ✅ (1.1 registry, 2026-11-01) |
 | **56** | **`xsurf`** — the X-Surf / X-Surf-100 STREAMS ethernet module (amigaux, `kernel/drivers/xsurf`, interface `xsf0`) | community | claimed ✅ (1.1 registry, 2026-11-14) |
-| **57–67** | — | — | ✅ **FREE** — verified row-by-row in two trees; **take a slot here** |
+| **57** | **`zz9knet`** — the MNT ZZ9000 ethernet module (amigaux, `kernel/drivers/zz9knet`, STREAMS DLPI, interface `zzn0`, `/dev/zzn0` minor 0; packages `zz9knet-k30`/`-k46`, which need kbootset 1.1.0.261128-47) | community | claimed ✅ (1.1 registry, 2026-11-29) |
+| **58–67** | — | — | ✅ **FREE** — verified row-by-row in two trees; **take a slot here** |
 | **68** | **`va2000`** (asokero's driver; also the amigaux module built from the project's fork `amigaux/va2000-amix`, packages `va2000-k30`/`-k46`, 1.1.2) | community | claimed ✅ (1.1 registry, 2026-11-15) |
 | **69** | — | — | ✅ **FREE** — the last slot in the array |
 | 70+ | *does not exist* | — | 🚫 requires extending `cdevsw[]` ✅ |
 
 Every row from `/*51*/` to `/*69*/` reads literally
 `ND,ND,ND,ND,ND,ND,ND,ND,ND,ND,notty,nostr,nullflag,` in the published community tree ✅ — slots 48,
-49, 55, 56 and 68 are the same empty filler there, because those drivers live in *other* trees.
+49, 55, 56, 57 and 68 are the same empty filler there, because those drivers live in *other* trees.
 
 ## 2. The two live collisions
 
@@ -220,11 +221,13 @@ key is `(manufacturer << 16) | product`, the argument to `autocon()` ✅.
 | `0x08490001` | Hydra AmigaNet (2121/1) | isoriano1968 ✅ |
 | `0x144B0001` | Z3660 accelerator (eth + piscsi, combo base `0x10000000`) | shanshe / this family ✅ |
 | `0x6D6E0001` | MNT VA2000 (mfr `0x6D6E`, product 1) | asokero ✅ |
-| `0x6D6E0003` | MNT ZZ9000, **Zorro II product 3** | isoriano1968 ✅ |
-| `0x6D6E0004` | MNT ZZ9000, Zorro III identity | amigaux `z3660rtg` (1.1.2-3; on the 68030 line it needs kernel 68030-261115-78 or later) ✅; **detected and rejected** by isoriano1968's original zz9000 driver, which supports only the Zorro II identity ✅ (a driver choice: Zorro III is reachable with an explicit mapping — [correction](../drivers/zorro-autoconfig.md#zorro-iii-boards-and-the-real-zorro-ii-only-wall)) |
+| `0x6D6E0003` | MNT ZZ9000, **Zorro II product 3** | isoriano1968 ✅; amigaux `z3660rtg` (graphics, char 49) and `zz9knet` (ethernet, char 57), each loaded on its own match ✅ |
+| `0x6D6E0004` | MNT ZZ9000, Zorro III identity | amigaux `zz9knet` (ethernet, char 57) ✅; amigaux `z3660rtg` (1.1.2-3; on the 68030 line it needs kernel 68030-261115-78 or later) ✅; **detected and rejected** by isoriano1968's original zz9000 driver, which supports only the Zorro II identity ✅ (a driver choice: Zorro III is reachable with an explicit mapping — [correction](../drivers/zorro-autoconfig.md#zorro-iii-boards-and-the-real-zorro-ii-only-wall)) |
 
 **No collisions today.** Two boards from the same manufacturer (`0x6D6E`, MNT) coexist because they
-carry different product numbers.
+carry different product numbers. Two modules on one key are not a collision either: the ZZ9000's
+graphics (`z3660rtg`) and ethernet (`zz9knet`) modules both match `6d6e:03` and `6d6e:04`, and
+`kbootset` loads each on its own match, as it does for the three Z3660 modules on `144b:01` ✅.
 
 ## 6. The other thing that must not collide: init tables
 
@@ -245,8 +248,8 @@ friendliest pattern for a shared kernel and the one this project recommends.
 
 ## 7. Conventions for adding a driver
 
-1. **Take 57–67 or 69.** Never 7, 38, 39, 44, 45 (traps), never ≥ 70 (off the end of the array).
-2. **Respect existing claims** — 47, 48, 49, 51–56, 68 (48 = the amigaux `random` module; `z3660eth` vacated it for 51, 2026-07-30). When in doubt, the party who has *not*
+1. **Take 58–67 or 69.** Never 7, 38, 39, 44, 45 (traps), never ≥ 70 (off the end of the array).
+2. **Respect existing claims** — 47, 48, 49, 51–57, 68 (48 = the amigaux `random` module; `z3660eth` vacated it for 51, 2026-07-30). When in doubt, the party who has *not*
    shipped hardware-proven kernels renumbers.
 3. **A SCSI host adapter takes no new major** — add a `scsicard[]` row under block 18 (§3).
 4. **A filesystem appends to `vfssw[]`** — never inserts (§4).
@@ -277,6 +280,7 @@ friendliest pattern for a shared kernel and the one this project recommends.
 | `random` (amigaux module, `kernel/modules/random`; isoriano1968's unpublished tree used the same number) | **48** (uncontested since 2026-07-30) | — | — | 🟡 not traced |
 | `zz9ksvc` (amigaux module, `kernel/modules/zz9ksvc`) | **55** | — | — | 🟡 not traced |
 | `xsurf` (amigaux module, `kernel/drivers/xsurf`) | **56** | — | — | 🟡 not traced |
+| [`zz9knet`](../drivers/zz9000-ethernet.md) (amigaux module, `kernel/drivers/zz9knet`) | **57** | — | boot class on `zorro:6d6e:03`/`:04` | 🟡 emulation only (1.0.0-1 published 2026-11-29; needs kbootset 1.1.0.261128-47) |
 | [`va2000`](../drivers/case-studies/va2000.md) (asokero; the static driver) | **68** | — | `io_init[]` | ✅ |
 | `va2000` (amigaux module from the project's fork `amigaux/va2000-amix`; 1.1.2) | **68** (the static driver's number) | — | demand class: loads at the first open of `/dev/va2000` | 🟡 |
 | `mx` MAX-125 (stock contrib, 1992) | **47** ⚔ | — | `int2_tbl[]`, `io_poll[]` | 🔴 no modern report |
@@ -315,6 +319,13 @@ friendliest pattern for a shared kernel and the one this project recommends.
   `amigaux/amix-z3660rtg`, `amigaux/amix-paula`, `amigaux/va2000-amix`), and
   `kernel/modules/{monsw,ramdisk}/README.md` (the stock `ram` driver on block 20 and its
   replacement) ✅; the static Paula number (53) is from that registry file's comment 🟡.
+- Char 57: amix `master` @ `b11261a0`, read 2026-11-30 ✅: `kernel/dlm/abi/registry/majors`
+  (`c 57 zz9knet`, `32e5e9c7`, 2026-11-29) and `abi/registry/kbootset` (`c 57 1.1.0.261128-47`,
+  `035ad3a1`), `kernel/dlm/docs/spec/20-module-format-and-abi.md` §6 (6d6e:03 and 6d6e:04 shared by
+  z3660rtg and zz9knet), `kernel/drivers/zz9knet/module/Master` (`$majors c:57`); before the claim,
+  57 was an empty `cdevsw` row with no boot-time store in the 1.1 kernels (dlm's registry reader,
+  2026-11-28). The 1.1 catalog <http://pkg.amigaux.org/1.1/catalog> lists `zz9knet-k30`/`-k46`
+  1.0.0-1 with `kbootset=1.1.0.261128-47` and kbootset 1.1.0.261128-47 itself, read 2026-11-30 ✅.
 - The shipped modules, [`amigaux/amix`](https://github.com/amigaux/amix) @ `a2102e1c`, read 2026-11-20 ✅:
   `kernel/drivers/README.md` (the forks and what they started from),
   `kernel/drivers/{z3660rtg,va2000,paula}/*.pin`, `kernel/drivers/z3660rtg/README.md` (ZZ9000 in

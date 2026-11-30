@@ -766,3 +766,11 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   So per-process memory does not compare across the lines when the file is hot ✅. When and by which path the
   68030 kernel maps the pages is open 🔴 (no access history for text in a savestate). Kernel architecture,
   performance benchmarks, 68040/68060 status.
+- **2026-11-30 — `netstat` and `ifconfig` cache kernel addresses in `/etc/netstat_data`.** Both binaries name the
+  file; 224 bytes, 14 `nlist`-style entries of 16 bytes, absolute addresses: the disk's `/stand/unix` symbols under
+  the load address `sys3b(_m68k_KERNADDR)` returns reproduce every named entry (12 of 12 at `0x07000000`, emulated
+  A3000; the same at `0x08000000` on a real A4000) ✅. A disk prepared in an emulator and booted on a real A4000
+  keeps the stale file and gives `read error on routehash`/`ifstats element`/`inpcb`, `corrupt control block chain`
+  and garbage counters, with the stock 2.1c kernel (`80a1204f…`) and two other builds; empty lists and zeros in an
+  emulator with memory at `0x08000000`; after `rm` the next `netstat` rebuilds it (+`0x01000000`) and is right ✅.
+  What makes `netstat` rebuild it by itself is open 🔴. Quirk 104; pointers in quirks 80 and 93, networking, LAN.

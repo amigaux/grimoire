@@ -283,6 +283,11 @@ and nothing else of ours, and `sysctl net.ipv4.conf.<LAN interface>.proxy_arp` i
 SVR4 `ping host` is single-shot ("`host is alive`" / "`no answer`"), not a
 continuous stream — handy for scripting. ✅
 
+If the disk was prepared on another machine or in an emulator with another memory layout, run
+`rm /etc/netstat_data` on the box before trusting `netstat` or `ifconfig`. They cache kernel
+addresses in that file, and a cache written under another kernel load address gives read errors or
+empty lists; the next `netstat` rebuilds it ✅ ([quirk 104](../how-it-works/quirks.md#104-netstat-data-cache)).
+
 ## Persistence (survives reboot)
 
 - **Guest:** everything in Step 3 is on-disk (`/etc/inet/hosts`, `rc.inet`,
@@ -340,4 +345,5 @@ Useful for automation / agents driving Amix without a visible window:
   and restart (over an older version's rules), one proxy entry, `proxy_arp` `0`/`0`/`1`, the
   `arping` check as written, and the root-owned TAP without `TAP_OWNER` ✅. Not run there: guest
   traffic over the TAP, the `ETH` refusal, and `amix-lan-down.sh` with `ETH` unset 🟡.
+- The **`/etc/netstat_data` address cache** (first-party record, 2026-11-30) ✅/🔴 — the stale cache on a disk moved between load addresses (`0x07000000` → `0x08000000`, stock 2.1c and two other kernel builds, a real A4000 and an emulator) and its rebuild after `rm`; detail and citations in [quirk 104](../how-it-works/quirks.md#104-netstat-data-cache).
 - Research brief §11 (networking) and the conceptual [networking page](../how-it-works/networking.md).

@@ -116,6 +116,7 @@ Each item is one line: what it is, the ✅/🟡 confidence tag carried from the 
 | 101 | **A non-blocking `send` that meets less room than it asked for counts every byte as sent and drops the rest** — stock libsocket subtracts each slice it asked to write, not what the write took; with no room at all `send` fails with `ENOMEM`, not `EAGAIN`. `write(2)` on the same socket counts right. Use `write` when no flags are needed | ✅ | [Quirks §101](#101-libsocket-send-drops) |
 | 102 | **One `recv(MSG_PEEK)` on a listening socket breaks every later `accept` on it** — the peek gives `ENOTCONN`, then each `accept` gives `EINVAL` without asking the kernel. `poll`/`select` on a listener are harmless; a hang-up check that peeks every readable descriptor is not | ✅ | [Quirks §102](#102-peek-breaks-accept) |
 | 103 | **After `shutdown(fd, 1)`, `poll` on that socket reports `POLLERR` at once, every time** — so neither `poll` nor `select` can wait for the peer's FIN after a half-close; `FIONREAD` and `I_NREAD` fail and a non-blocking read gives `EAGAIN`. Read non-blocking in a loop of short naps bounded by `time()` | ✅ | [Quirks §103](#103-half-close-pollerr) |
+| 104 | **`netstat` and `ifconfig` keep the kernel addresses they computed in `/etc/netstat_data`, absolute under the load address of the boot that wrote it** — on a disk moved to a machine whose kernel loads elsewhere (an emulator-prepared disk on an A4000, `0x07000000` → `0x08000000`) they read other memory: `read error on routehash`, `corrupt control block chain`, garbage counters. `rm /etc/netstat_data` and the next `netstat` rebuilds it right. When it refreshes on its own is open | ✅/🔴 | [Quirks §104](#104-netstat-data-cache) |
 
 The rest of this page expands each item.
 
@@ -593,6 +594,37 @@ ticks (50 ms asked, 67 ms taken in one sample), so 1126 rounds of a 50 ms nap to
 closes at EOF ended the wait in 83 ms; one that held its side 75 s ended it when it closed ✅. The stock
 FTP server's short downloads were this case ([quirk 64](#64-ftpd-passive-truncation)).
 
+### 104. `netstat` and `ifconfig` cache kernel addresses in `/etc/netstat_data` ✅/🔴 {#104-netstat-data-cache}
+
+`netstat` (`/usr/bin/netstat`) and `ifconfig` (`/usr/sbin/ifconfig`) both name the file
+`/etc/netstat_data` ✅. It holds the kernel addresses they read through `/dev/kmem`, as **absolute
+addresses under the load address of the boot that wrote it** ✅. The file is 224 bytes: 14
+`nlist`-style entries of 16 bytes, each value in the entry's second word, the last entry empty ✅.
+Laying out the symbols of the disk's own `/stand/unix` under the load address that
+`sys3b(_m68k_KERNADDR)` returns (text at that address, then data, then bss) reproduces every named
+entry: 12 of 12 for two kernels loaded at `0x07000000` (an emulated A3000 with 16 MB of motherboard
+RAM), and on a real A4000, whose kernel loads at `0x08000000`, the file rebuilt there equals the same
+symbols under `0x08000000` ✅.
+
+**A disk moved to a machine where the kernel loads elsewhere reads other memory** ✅. Measured
+2026-11-30 with the stock 2.1c kernel and two other kernel builds, each on a disk prepared in an
+emulator (load address `0x07000000`) and booted on a real A4000 (`0x08000000`): the file was not
+rewritten, and `netstat -in`, `-rn`, `-s`, `-a` and `ifconfig -a` gave `read error on routehash`,
+`read error on ifstats element`, `read error on inpcb`, `corrupt control block chain` and
+`ffffffff is an invalid address`, while `netstat -s` printed counters that were other memory. In an
+emulator with the memory moved to `0x08000000`, the same stale file gave empty interface and route
+lists and zero counters instead, with no error. After `rm /etc/netstat_data` the next `netstat`
+rebuilt the file (224 bytes, every address `0x01000000` higher) and printed the right answers: `lo0`
+at 127.0.0.1, the loopback route, the listening sockets, `lo0: flags=49<UP,LOOPBACK,RUNNING>`; a
+known kernel string read through `/dev/kmem` at a rebuilt address (the node name) came back right ✅.
+
+**Workaround:** remove `/etc/netstat_data` before trusting `netstat` or `ifconfig` on a disk that was
+prepared on another machine or with another memory layout, including an emulator image moved to real
+hardware. When `netstat` refreshes the file by itself is **open** 🔴: it was seen reused, not
+rebuilt, while newer than `/stand/unix` on a boot with a different load address; whether a newer
+`/stand/unix`, or anything else, makes it rebuild was not tested. The namelist side is
+[§80](#80-namelist-stand-unix).
+
 ## FPU & floating-point quirks
 
 ### 31. On an FPU-less part, floating point dies as SIGSYS ("Bad System Call") ✅
@@ -1057,6 +1089,9 @@ amigaux 1.1 module kernel `kbootset` keeps `/stand/unix` the booted generation's
 address segfaults), and on the 68040/68060 kernel stops with `<addr> is an invalid address`, because it
 checks addresses against 68030 page tables ✅
 ([kernel probing](../drivers/kernel-reverse-engineering.md#namelist-bound-1-1)).
+`netstat` and `ifconfig` do not look the names up on every run: they keep the addresses they
+computed in `/etc/netstat_data` and reuse them, so a cache written under another load address
+misleads them even when `/stand/unix` is right ✅ ([§104](#104-netstat-data-cache)).
 
 ## Driver-authoring quirks
 
@@ -1757,6 +1792,8 @@ symbols, neither the running kernel's nor bound to a load address ✅. That this
 three `netstat` views is the leading explanation 🟡; a run with the booted kernel's own bound
 symbols is the next test, and the image has none on disk. Boxes whose `/stand/unix` is the booted kernel have run `-in` and `-rn`
 ([§26](#26-three-diagnostic-tools-that-lie-or-do-not-work)).
+The same messages also come from a stale `/etc/netstat_data` ([§104](#104-netstat-data-cache)),
+so remove that file before blaming the namelist.
 **Practical rule:** check that `/stand/unix` is the kernel that booted before trusting `netstat`,
 `ifconfig` or `crash`. A script that must know its routes should set them with `route add` and keep
 its own record of them ([networking](networking.md#static-ip-configuration-no-dhcp)).
@@ -2025,6 +2062,7 @@ platform not declared `SystemV` vfork (`HasVFork YES`), so an SVR4 cf file must 
   the 2.1c `/stand/unix`, and the live-kernel and patched-kernel push rows on a real Z3660 box
   (first-party record); detail and citations on [networking](networking.md#sources).
 - The **1.1 namelist and the `sar`/`crash` messages** (first-party record, 2026-10-31) ✅ — quirks 26, 44, 80: see the matching Sources entry on [the kernel-probing page](../drivers/kernel-reverse-engineering.md#namelist-bound-1-1).
+- The **`/etc/netstat_data` address cache** (first-party record, 2026-11-30) ✅/🔴 — quirk 104 and the pointers in quirks 80 and 93: the file read on a host and compared with the symbols of each disk's `/stand/unix` under the load address `sys3b(_m68k_KERNADDR)` returned; live runs of `netstat` and `ifconfig` on a real A4000 (16 MB at `0x08000000`) with the stock 2.1c kernel (sha256 `80a1204f…`, [versions](../reference/versions.md)) and two other kernel builds, each on a disk prepared in an emulator, with the cache as left and then removed; the same in an emulated A3000 with its memory at `0x08000000`; a `/dev/kmem` read of the node name at the rebuilt address.
 - The **`netstat -rn` routehash failure** (first-party record, 2026-10-30) ✅/🟡 — quirk 93: see the matching Sources entry on [the networking page](networking.md#static-ip-configuration-no-dhcp). The bench image's kernel (first-party record, 2026-10-30) ✅: the k30 kernel work's comparison of the booted kernel with the image's `/stand/unix` (size, `sum -r`, cdfs and A3091 strings, text size against the stock link).
 - The **2.1 `/bin/sh` background-job facts** (first-party record, 2026-10-30) ✅ (the `O_APPEND` mechanism 🟡) — quirk 94: the amix `userland/base` shell tests on the emulated 2.1c bench image's stock userland (`wait` on a finished and a running child, at top level, in a subshell and in a function; two background jobs appending to one log; `TERM` then `KILL` of a shell job and of `sleep`; `sh -c` operands). The base package's `rc_bg` is built around them and its comments record them ([`amigaux/amix`](https://github.com/amigaux/amix) `userland/base/rc/rc.subr`, `8ee48af`).
 - The **`queuerun` panic** (first-party record, 2026-10-30) ✅ — quirk 92: the amix-packages `prngd` 0.9.29 port's runs on the emulated 2.1c bench image (three panics captured on the console with their backtraces, symbolised by the k30 kernel work; the survived loads and the two `prngd`-free reproducers); the recipe in amix-packages, now [amigaux/amix](https://github.com/amigaux/amix) `userland/packages``/prngd` (then `recipes/prngd`, `cc61d24`; the old commits are listed in `userland/packages/docs/history-map.txt`). The cause (first-party record, 2026-10-30) ✅: the k30 kernel work's disassembly of the stock `qattach`, `qdetach`, `freeq` and `strclose`; its runs of the stock 2.1c link on an emulated A3000 (16 MB bank) with `freeq` instrumentation (two catches, one panic with observation only), the `bufcall`/callout counts, and the `anoninfo` reservation figures; the fix [`amigaux/amix`](https://github.com/amigaux/amix) `kernel/k30` `f4aef26` (`src/freeqguard030.c`, `tools/freeqguard-retarget.py`, on `master`). The package-test runs on three kernels (first-party record, 2026-10-31) 🟡: the amix-packages `prngd` port's smoke test and loads on the emulated bench image, a 2.1c kernel with only the guard, and the project's 68030 test kernel, one boot each; results in the recipe's README (amix-packages `recipes/prngd`, `fd96cc7`, now amix `userland/packages/prngd`; the bench-image panic left unconfirmed as quirk 92 in `7349c19`, the guard-only row's empty reads in `3208937`). The 040/060 line (first-party record, 2026-10-31) ✅/🟡: the port's `ISSUE-109` in `KNOWN-ISSUES.md` ([`amigaux/amix-040-060-port`](https://github.com/amigaux/amix-040-060-port) `k46-module`: the guard and its binding at `17501b9`, the write-up at `a1418bb`) — the byte comparison against the stock 2.1c link, seven guarded runs and four controls in emulation.

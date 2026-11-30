@@ -1,7 +1,7 @@
 ---
 title: Porting a Package with an LLM Tool
 summary: What to give an LLM coding tool (Claude Code, Codex and the like) before it ports a package to amix — the documents to read, the recipe shape it must follow, the build in amix's container, the gates as the judge rather than the exit status, the emulator test, the pull request, and how to report — with the mistakes such tools make on SVR4.0.
-status: draft
+status: reviewed
 ---
 
 # Porting a package with an LLM tool
@@ -89,7 +89,8 @@ holds one telnet session for a batch, since SVR4 `inetd` shuts a service off for
 ## 5. The pull request is yours
 
 The tool may prepare the branch and the commits; opening the pull request, and what it says, is the
-contributor's act. Before you open it:
+contributor's act, and the maintainers of amix review and merge it
+([sending a package](../pull-request.md#review-and-merge)). Before you open it:
 
 - run `tools/privacy-check --range upstream/master..HEAD`;
 - keep the tool's own files (`AGENTS.md`, `CLAUDE.md`, `.claude/`) out of the branch: amix carries
@@ -124,5 +125,6 @@ misbehaves) belongs in the recipe's `README.md` and in an issue or discussion on
 - amix `build/pkg/README.md`, `build/pkg/pkgbuild.sh`, `build/pkg/common/gcc14-env.sh`,
   `userland/packages/CONTRIBUTING.md`, `userland/packages/docs/porting.md` (§3.6 the shell, §7 the
   console and inetd), `tools/privacy-check` (classes 2 and 5), `CONTRIBUTING.md` (contributors'
-  commits kept as written), at amix `caa8a427`, read 2026-11-27. ✅
+  commits kept as written), at amix `caa8a427`, read 2026-11-27; checked again at amix
+  `2a4ea2ab`, 2026-11-30. ✅
 - The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅

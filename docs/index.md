@@ -42,6 +42,11 @@ is plain Markdown with stable headings, exact commands, and inline source-confid
 [STREAMS driver (hydra)](drivers/writing-a-streams-driver.md) →
 [Toolchain](drivers/toolchain.md) → the [case studies](drivers/case-studies/va2000.md), incl. the [A4091 / 53C710 SCSI driver](drivers/a4091-53c710-driver.md) (booting Amix from a Zorro III card).
 
+**I want to add a package to Amix** → [How amix builds a package](packages/package-system.md) →
+[From a tarball to a .pkg](packages/porting-walkthrough.md) →
+[Porting traps](packages/porting-traps.md) →
+[Sending a package](packages/pull-request.md).
+
 **I want to ship drivers to users** → [Boot floppy anatomy](boot-disks/anatomy-boot-adf.md) →
 [Reverse-engineering the boot floppy](boot-disks/reverse-engineering-boot-adf.md) →
 [Adding drivers to a custom boot disk](boot-disks/adding-drivers-to-boot-disk.md) →
@@ -104,7 +109,7 @@ Case studies: [va2000](drivers/case-studies/va2000.md) ·
 [Z3660 ethernet (zen0)](drivers/z3660-ethernet-driver.md) ·
 [Z3660 piscsi SCSI](drivers/z3660-scsi-driver.md)
 
-### Package development
+### Contributing packages
 [How amix builds a package](packages/package-system.md) ·
 [From a tarball to a .pkg](packages/porting-walkthrough.md) ·
 [Sending a package](packages/pull-request.md) ·

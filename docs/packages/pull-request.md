@@ -1,7 +1,7 @@
 ---
 title: Sending a Package to amix
-summary: The pull request that adds a package to amix — fork and branch off master (the release line takes new packages), what the pull request must contain, what CI and the privacy check look at and what they do not, the licence rules (amix is MIT, a package keeps its upstream licence and ships its text; no CLA, no sign-off), review by the code owners and merge without squashing, and what happens after the merge.
-status: draft
+summary: The pull request that adds a package to amix — fork and branch off master (the release line takes new packages), what the pull request must contain, what CI and the privacy check look at and what they do not, the licence rules (amix is MIT, a package keeps its upstream licence and ships its text; no CLA, no sign-off), review and merge by the maintainers of amix without squashing, the contributor named as the package's maintainer, and what happens after the merge.
+status: reviewed
 ---
 
 # Sending a package to amix
@@ -32,8 +32,10 @@ to one topic: one package, or one package and the library it needs ✅.
 
 - **The package directory** `userland/packages/<name>/`: `package.sh`, the `prototype`
   (and `prototype.shared` for a shared variant), `build.sh` if the recipe has hooks, `patches/`
-  with each reason in its header, `tests/smoke.sh`, `man/` for pages of your own, and `README.md`
-  saying what the port needed and why.
+  with each reason in its header, `tests/smoke.sh`, `man/` for pages of your own, install scripts
+  if the package needs them (`INSTALL_SCRIPTS`, see
+  [how amix builds a package](package-system.md#install-scripts)), and `README.md` saying what the
+  port needed and why, with **you named as the package's maintainer**.
 - **The regenerated `userland/packages/INDEX.md` and `userland/packages/conf/`**, made with both
   packages directories ([walk-through §8](porting-walkthrough.md#8-regenerate-the-index-and-run-the-packages-check-run)).
   They are generated files: never edit them by hand.
@@ -109,11 +111,16 @@ python3 tools/privacy-check --range upstream/master..HEAD
 Exit 0 is clean, 1 lists the hits, 2 is a usage error ✅. Keep tool files out of the pull request
 in any case: amix carries none.
 
-## Review and merge ✅
+## Review and merge
 
-The code owners named in `.github/CODEOWNERS` review every pull request ✅. A pull request is
-**merged without squashing**, so its commits stay as written; `master` is never rewritten ✅.
-The recipe's `README.md` is where the reasons behind each seed and patch are written down ✅.
+The maintainers of amix review the pull request and merge it; today that is the project owner's
+account, the one entry in `.github/CODEOWNERS` ✅. Sending a package does not give you write access
+to amix, a code-owner entry or a merge of your own: the merge is always the maintainers' step. A
+pull request is **merged without squashing**, so its commits stay as written; `master` is never
+rewritten ✅.
+
+You are named as the package's maintainer in its `README.md`. That file is also where the reasons
+behind each seed and patch are written down ✅.
 
 ## After the merge ✅
 
@@ -122,7 +129,9 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
 - Packages reach users through a release's repository, `http://pkg.amigaux.org/<release>`. A
   **point release** adds to its release's repository without starting a new one ✅: 1.1.3
   (2026-11-27) was packages only, among them new ones (`x11contrib`, `regex`, `libjpeg`, `cxxrt`),
-  and a 1.1, 1.1.1 or 1.1.2 system took them with `apkg` ✅.
+  and a 1.1, 1.1.1 or 1.1.2 system took them with `apkg` ✅. A package can also be added between
+  releases: the package update of 2026-11-29 put `libsockfix` and the ZZ9000 ethernet modules into
+  the 1.1 repository with no new release number ✅.
 - **Publishing is a manual maintainer step** (pkgtools' `tools/repo/publish.sh`) ✅. The release
   step keeps every published file byte for byte and refuses a published name and version whose
   bytes differ ✅ — which is why a merged package's directory takes a new `PKGREV` for any later
@@ -143,7 +152,8 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
       passes; `make -C build test` passes.
 - [ ] `tests/smoke.sh` written for the Bourne shell; installed, smoke-tested, `pkgchk`ed and
       removed on an emulated Amix.
-- [ ] `README.md` gives the version choice, each configure seed and patch, and what was left out.
+- [ ] `README.md` gives the version choice, each configure seed and patch, and what was left out,
+      and names you as the package's maintainer.
 - [ ] `tools/privacy-check --range upstream/master..HEAD` is clean; no tool files; brief commit
       messages.
 - [ ] The pull request says what you ran and on what (emulator, CPU, kernel line).
@@ -162,11 +172,16 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
   CLA or sign-off, what never goes in, commit messages), `docs/RELEASING.md` (master never
   rewritten, releases, package updates), `docs/ci.md` and `.github/workflows/ci.yml` (the jobs; not
   yet required), `.github/CODEOWNERS`, `tools/privacy-check` (the five classes, `--range`, whose
-  commits are ours), at amix `caa8a427`, read 2026-11-27. ✅
+  commits are ours), at amix `caa8a427`, read 2026-11-27, and checked again at amix `2a4ea2ab`,
+  2026-11-30. ✅
 - amix `userland/packages/CONTRIBUTING.md` (rules, publishing is manual, pull requests never
   publish), `userland/packages/README.md` and `NOTICE` (licensing), `release/README.md` (a point
   release adds to its repository; published bytes kept), `docs/WHATS-NEW.md` 1.1.3, read
-  2026-11-27. ✅
+  2026-11-27; `docs/WHATS-NEW.md` (the package update of 2026-11-29) and `build/pkg/README.md`
+  (`INSTALL_SCRIPTS`) at amix `2a4ea2ab`, read 2026-11-30. ✅
+- The review policy for package pull requests (the maintainers of amix review and merge; the
+  contributor is named as the package's maintainer in its `README.md`), first-party record,
+  2026-11-30.
 - amix `userland/pkgtools/tools/repo/payload-licence-gate.py` (stock object code in a payload),
   read 2026-11-27. ✅
 - `tools/privacy-check --help` and an empty-range run in a fresh clone, 2026-11-27. ✅

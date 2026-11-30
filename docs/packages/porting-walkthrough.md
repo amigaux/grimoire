@@ -1,7 +1,7 @@
 ---
 title: "From a Tarball to a .pkg: Porting a Package to Amix"
 summary: A worked walk-through of adding a package to amix — clone, the amix-system files and the build container, building an existing recipe to check the setup, writing package.sh, build.sh and the prototype for a new tool (Info-ZIP UnZip 6.0 as the example), reading the gates when a build stops, regenerating INDEX.md and conf/, make check-packages, and testing the rolled .pkg on an emulated Amix with apkg from a private file:// repository.
-status: draft
+status: reviewed
 ---
 
 # From a tarball to a .pkg
@@ -254,7 +254,7 @@ CI's check fails until they are regenerated ✅. Regenerate them with **both** p
 from the top of the checkout:
 
 ```sh
-python3 -I build/pkg/pkgmeta index userland/packages userland/base/pkg
+python3 -I build/pkg/pkgmeta index userland/packages userland/base/pkg -o userland/packages/INDEX.md
 python3 -I build/pkg/pkgmeta fragments userland/packages userland/base/pkg -o userland/packages/conf
 make -C build check-packages
 ```
@@ -350,4 +350,7 @@ When it passes, commit and send it: [sending a package](pull-request.md).
 - amix `userland/pkgtools/docs/design.md` (a local repository has the same layout) and
   `src/apkg/apkg.1` and `README.md` (`-c`, `repo=file://`, `cachedir`), read 2026-11-27; the
   on-box apkg commands were not run for this page. ✅ / 🟡
+- The paths, commands and recipe rules on this page checked again by reading at amix `2a4ea2ab`,
+  2026-11-30 (`userland/packages/CONTRIBUTING.md` now gives the `pkgmeta index` command with its
+  `-o`; the `grep` recipe is still 2.5.1a-10). The builds were not run again. ✅
 - Info-ZIP UnZip 6.0, `unzip60.tar.gz`, sha256 `036d9699…6708bd37`, fetched 2026-11-27. ✅

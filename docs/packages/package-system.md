@@ -1,7 +1,7 @@
 ---
 title: How amix Builds a Package
 summary: How the packaged userland in amix is arranged — one directory per package under userland/packages, package.sh metadata, build.sh hooks, a hand-written prototype, patches, the smoke test and the porting README; categories and sets; static and shared variants and the .s revision; dependency floors; the /opt/amix prefix and where /opt/amix/bin sits on the login PATH; the object-code gates and the reproducible roll.
-status: draft
+status: reviewed
 ---
 
 # How amix builds a package
@@ -42,6 +42,7 @@ Git tracks recipes, tools and documents only. A build never writes into the chec
   src/              our own source, when there is no upstream tarball
   prototype         the hand-written SVR4 payload; `i pkginfo` is generated
   prototype.shared  the shared variant's payload, if the recipe has one
+  postinstall …     install scripts of its own, when INSTALL_SCRIPTS names them
   patches/*.patch   applied in name order, each with its reason in its header
   tests/smoke.sh    the on-box acceptance test
   man/              manual pages of our own, where upstream ships none
@@ -74,7 +75,8 @@ normally sets:
 `build/pkg/README.md` documents the rest, which a first package rarely needs: `CONFFILES` for
 configuration files the administrator edits, `SYSTEM_PATHS` for the base packages' paths outside
 `/opt/amix`, `FORKPIN` and `FORKDIRS` for sources taken from a pinned fork, `SRCPKG`, `PREBUILT`,
-`STOCK_ETC`, `STOCK_PATCHED`, `MAN_REPLACES`, `APKG_DESC` and `ESSENTIAL` ✅.
+`STOCK_ETC`, `STOCK_PATCHED`, `MAN_REPLACES`, `APKG_DESC`, `ESSENTIAL` and `INSTALL_SCRIPTS`
+([install scripts](#install-scripts)) ✅.
 
 ### `build.sh`: hooks only
 
@@ -108,10 +110,25 @@ from `package.sh`. `pkgmeta check` reads the prototype and refuses, among other 
   `/opt/amix/man`, its section directories, `whatis.d` and `replaces.d`. Many packages declare
   them, and the stock `pkgadd -n` stops on an attribute that differs from the one already
   registered;
-- an object under `/etc/rc.d`, and a run-level link outside the boot bands.
+- an object under `/etc/rc.d`, and a run-level link outside the boot bands;
+- an `i` line other than `i pkginfo` and the install scripts `INSTALL_SCRIPTS` lists, and a file
+  with one of the six SVR4 script names that it does not list.
 
 It warns, without refusing, about a command in a `bin/` or `sbin/` directory, or a configuration
 file, that has no manual page in the payload ✅.
+
+### Install scripts {#install-scripts}
+
+A package can carry install scripts of its own for what a prototype line cannot say, such as a
+link whose target depends on the system it is installed on ✅. `INSTALL_SCRIPTS` in `package.sh`
+names them, from `preinstall`, `postinstall`, `preremove` and `postremove` (pkgadd runs the first
+two, pkgrm the others); each is a file of that name in the package directory and one `i <name>`
+line of the prototype, and the roll stamps it with the epoch's time and a fixed mode like everything
+else ✅. `request` and `checkinstall` are refused, because apkg runs `pkgadd -n`, where neither may
+ask ✅. Such a package installs and removes without questions only through apkg's own engine
+(APKGENG's `pkgadd` and `pkgrm`); the stock ones ask the super-user scripts question ✅.
+`libsockfix` is the recipe that uses them (`postinstall`, `preremove`) ✅. The rules still say to
+prefer pure file payloads where they will do ✅.
 
 ### Patches, tests and the README
 
@@ -179,7 +196,9 @@ writes `/etc/profile.d/opt-amix.sh`, which appends it ✅. So:
 
 No package edits `/etc/profile`; a package that needs a PATH directory ships an
 `/etc/profile.d/<name>.sh` drop-in ✅. A script in a package that runs another packaged program
-names it by its full path (grep's `egrep` wrapper execs `/opt/amix/bin/grep`) ✅. amix's
+names it by its full path (grep's `egrep` wrapper execs `/opt/amix/bin/grep`) ✅. A command run
+through `ssh` without a login (`ssh box command`, and the `scp` or `rsync` it starts) gets the same
+order from dropbear 2026.94-7 on, with `/opt/amix/bin` last ✅. amix's
 `userland/packages/docs/coexistence.md` gives the reasoning ✅.
 
 ## The gates: object code, not exit status ✅
@@ -240,5 +259,10 @@ directory with no commit yet has no epoch, and the driver stops until it is comm
 - amix `build/pkg/common/gcc14-env.sh` (the GCC 14 gates and environment) and
   `userland/base/pkg/amixrt/package.sh`, read 2026-11-27. ✅
 - amix `docs/WHATS-NEW.md` 1.1.3 (the shared variants that ship), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` and `build/pkg/pkgbuild.sh`
+  (`INSTALL_SCRIPTS` and its `pkgmeta check` refusals), `userland/packages/CONTRIBUTING.md`
+  (install scripts in the layout, rule 5), `userland/packages/libsockfix/package.sh` and
+  `README.md`, `userland/packages/dropbear/README.md` (a remote command's PATH, 2026.94-7); the
+  rest of this page checked again there. ✅
 - A build of a new recipe in a fresh clone of amix `caa8a427`, in the published build container:
   the driver's refusal of an uncommitted directory without `SOURCE_EPOCH`, 2026-11-27. ✅

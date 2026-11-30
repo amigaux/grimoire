@@ -1,7 +1,7 @@
 ---
 title: An AGENTS.md for a Package Port
 summary: A ready-to-copy AGENTS.md for porting a package to amix with an LLM coding tool — read the grimoire and amix's packaging documents first, the recipe shape, build only in amix's container, the gates decide, no -Wno-error or CPU flags, the stock shell for anything on the box, regenerate the index, keep tool files out of the branch, brief commits, and how to report — with the reason behind each rule.
-status: draft
+status: reviewed
 ---
 
 # An AGENTS.md for a package port
@@ -57,10 +57,12 @@ The job: port [program and version] to Amiga UNIX (Amix), the SVR4.0 system for 
 - A build that exits 0 proves nothing. Read out/build/userland/[name].log: the gate lines
   decide. Assert in post_configure/post_build every answer a seed or flag was meant to give.
 - After any package.sh change: `python3 -I build/pkg/pkgmeta index userland/packages
-  userland/base/pkg`, `python3 -I build/pkg/pkgmeta fragments userland/packages
-  userland/base/pkg -o userland/packages/conf`, then `make -C build check-packages`. Never
-  edit INDEX.md or conf/ by hand.
-- A commit that touches the package directory after a release needs a new PKGREV.
+  userland/base/pkg -o userland/packages/INDEX.md`, `python3 -I build/pkg/pkgmeta fragments
+  userland/packages userland/base/pkg -o userland/packages/conf`, then
+  `make -C build check-packages`. Never edit INDEX.md or conf/ by hand.
+- Any commit to the package directory moves its epoch. A changed package takes a new PKGREV;
+  a change that must not move the bytes (a README line) needs SOURCE_EPOCH set in package.sh
+  first.
 
 ## 4. Anything that runs on the box
 
@@ -101,7 +103,7 @@ done or could not be checked.
 | Never acompat | under GCC 14 each compat symbol has one owner, `libamixc99` ✅ |
 | Exit status proves nothing | the toolchain history has silent miscompiles; the gates read the object code ✅ |
 | Regenerate with both directories | they are one catalog; CI's `check-packages` compares both ✅ (run) |
-| New `PKGREV` after a change | one version names one set of bytes, and the epoch moves with any commit to the directory ✅ |
+| New `PKGREV`, or a pinned `SOURCE_EPOCH` | one version names one set of bytes, and the epoch moves with any commit to the directory unless `SOURCE_EPOCH` holds it (rule 8 of amix's packages `CONTRIBUTING.md`) ✅ |
 | Pre-POSIX shell on the box | `/bin/sh` predates POSIX ✅ |
 | Short commands, one session | the console truncates canonical input at about 256 characters, and `inetd` throttles at 40 connections a minute ✅ |
 | Brief commits, no attribution, no tool files | amix's commit rules; the privacy check's classes 2 and 5 ✅ |
@@ -118,5 +120,6 @@ done or could not be checked.
 - amix `CONTRIBUTING.md`, `build/pkg/README.md`, `build/pkg/pkgbuild.sh`,
   `build/pkg/common/gcc14-env.sh`, `userland/packages/CONTRIBUTING.md`,
   `userland/packages/docs/porting.md` (§3.6, §7) and `tools/privacy-check`, at amix `caa8a427`,
-  read 2026-11-27. ✅
+  read 2026-11-27; checked again at amix `2a4ea2ab` (the `pkgmeta index` command in full, rule 8 on
+  the epoch), 2026-11-30. ✅
 - The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅

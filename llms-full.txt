@@ -16889,7 +16889,7 @@ digest tool built with the box's own `cc` ✅.
 ---
 title: How amix Builds a Package
 summary: How the packaged userland in amix is arranged — one directory per package under userland/packages, package.sh metadata, build.sh hooks, a hand-written prototype, patches, the smoke test and the porting README; categories and sets; static and shared variants and the .s revision; dependency floors; the /opt/amix prefix and where /opt/amix/bin sits on the login PATH; the object-code gates and the reproducible roll.
-status: draft
+status: reviewed
 ---
 
 # How amix builds a package
@@ -16930,6 +16930,7 @@ Git tracks recipes, tools and documents only. A build never writes into the chec
   src/              our own source, when there is no upstream tarball
   prototype         the hand-written SVR4 payload; `i pkginfo` is generated
   prototype.shared  the shared variant's payload, if the recipe has one
+  postinstall …     install scripts of its own, when INSTALL_SCRIPTS names them
   patches/*.patch   applied in name order, each with its reason in its header
   tests/smoke.sh    the on-box acceptance test
   man/              manual pages of our own, where upstream ships none
@@ -16962,7 +16963,8 @@ normally sets:
 `build/pkg/README.md` documents the rest, which a first package rarely needs: `CONFFILES` for
 configuration files the administrator edits, `SYSTEM_PATHS` for the base packages' paths outside
 `/opt/amix`, `FORKPIN` and `FORKDIRS` for sources taken from a pinned fork, `SRCPKG`, `PREBUILT`,
-`STOCK_ETC`, `STOCK_PATCHED`, `MAN_REPLACES`, `APKG_DESC` and `ESSENTIAL` ✅.
+`STOCK_ETC`, `STOCK_PATCHED`, `MAN_REPLACES`, `APKG_DESC`, `ESSENTIAL` and `INSTALL_SCRIPTS`
+([install scripts](#install-scripts)) ✅.
 
 ### `build.sh`: hooks only
 
@@ -16996,10 +16998,25 @@ from `package.sh`. `pkgmeta check` reads the prototype and refuses, among other 
   `/opt/amix/man`, its section directories, `whatis.d` and `replaces.d`. Many packages declare
   them, and the stock `pkgadd -n` stops on an attribute that differs from the one already
   registered;
-- an object under `/etc/rc.d`, and a run-level link outside the boot bands.
+- an object under `/etc/rc.d`, and a run-level link outside the boot bands;
+- an `i` line other than `i pkginfo` and the install scripts `INSTALL_SCRIPTS` lists, and a file
+  with one of the six SVR4 script names that it does not list.
 
 It warns, without refusing, about a command in a `bin/` or `sbin/` directory, or a configuration
 file, that has no manual page in the payload ✅.
+
+### Install scripts {#install-scripts}
+
+A package can carry install scripts of its own for what a prototype line cannot say, such as a
+link whose target depends on the system it is installed on ✅. `INSTALL_SCRIPTS` in `package.sh`
+names them, from `preinstall`, `postinstall`, `preremove` and `postremove` (pkgadd runs the first
+two, pkgrm the others); each is a file of that name in the package directory and one `i <name>`
+line of the prototype, and the roll stamps it with the epoch's time and a fixed mode like everything
+else ✅. `request` and `checkinstall` are refused, because apkg runs `pkgadd -n`, where neither may
+ask ✅. Such a package installs and removes without questions only through apkg's own engine
+(APKGENG's `pkgadd` and `pkgrm`); the stock ones ask the super-user scripts question ✅.
+`libsockfix` is the recipe that uses them (`postinstall`, `preremove`) ✅. The rules still say to
+prefer pure file payloads where they will do ✅.
 
 ### Patches, tests and the README
 
@@ -17067,7 +17084,9 @@ writes `/etc/profile.d/opt-amix.sh`, which appends it ✅. So:
 
 No package edits `/etc/profile`; a package that needs a PATH directory ships an
 `/etc/profile.d/<name>.sh` drop-in ✅. A script in a package that runs another packaged program
-names it by its full path (grep's `egrep` wrapper execs `/opt/amix/bin/grep`) ✅. amix's
+names it by its full path (grep's `egrep` wrapper execs `/opt/amix/bin/grep`) ✅. A command run
+through `ssh` without a login (`ssh box command`, and the `scp` or `rsync` it starts) gets the same
+order from dropbear 2026.94-7 on, with `/opt/amix/bin` last ✅. amix's
 `userland/packages/docs/coexistence.md` gives the reasoning ✅.
 
 ## The gates: object code, not exit status ✅
@@ -17128,6 +17147,11 @@ directory with no commit yet has no epoch, and the driver stops until it is comm
 - amix `build/pkg/common/gcc14-env.sh` (the GCC 14 gates and environment) and
   `userland/base/pkg/amixrt/package.sh`, read 2026-11-27. ✅
 - amix `docs/WHATS-NEW.md` 1.1.3 (the shared variants that ship), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` and `build/pkg/pkgbuild.sh`
+  (`INSTALL_SCRIPTS` and its `pkgmeta check` refusals), `userland/packages/CONTRIBUTING.md`
+  (install scripts in the layout, rule 5), `userland/packages/libsockfix/package.sh` and
+  `README.md`, `userland/packages/dropbear/README.md` (a remote command's PATH, 2026.94-7); the
+  rest of this page checked again there. ✅
 - A build of a new recipe in a fresh clone of amix `caa8a427`, in the published build container:
   the driver's refusal of an uncommitted directory without `SOURCE_EPOCH`, 2026-11-27. ✅
 
@@ -17139,7 +17163,7 @@ directory with no commit yet has no epoch, and the driver stops until it is comm
 ---
 title: "From a Tarball to a .pkg: Porting a Package to Amix"
 summary: A worked walk-through of adding a package to amix — clone, the amix-system files and the build container, building an existing recipe to check the setup, writing package.sh, build.sh and the prototype for a new tool (Info-ZIP UnZip 6.0 as the example), reading the gates when a build stops, regenerating INDEX.md and conf/, make check-packages, and testing the rolled .pkg on an emulated Amix with apkg from a private file:// repository.
-status: draft
+status: reviewed
 ---
 
 # From a tarball to a .pkg
@@ -17392,7 +17416,7 @@ CI's check fails until they are regenerated ✅. Regenerate them with **both** p
 from the top of the checkout:
 
 ```sh
-python3 -I build/pkg/pkgmeta index userland/packages userland/base/pkg
+python3 -I build/pkg/pkgmeta index userland/packages userland/base/pkg -o userland/packages/INDEX.md
 python3 -I build/pkg/pkgmeta fragments userland/packages userland/base/pkg -o userland/packages/conf
 make -C build check-packages
 ```
@@ -17488,6 +17512,9 @@ When it passes, commit and send it: [sending a package](pull-request.md).
 - amix `userland/pkgtools/docs/design.md` (a local repository has the same layout) and
   `src/apkg/apkg.1` and `README.md` (`-c`, `repo=file://`, `cachedir`), read 2026-11-27; the
   on-box apkg commands were not run for this page. ✅ / 🟡
+- The paths, commands and recipe rules on this page checked again by reading at amix `2a4ea2ab`,
+  2026-11-30 (`userland/packages/CONTRIBUTING.md` now gives the `pkgmeta index` command with its
+  `-o`; the `grep` recipe is still 2.5.1a-10). The builds were not run again. ✅
 - Info-ZIP UnZip 6.0, `unzip60.tar.gz`, sha256 `036d9699…6708bd37`, fetched 2026-11-27. ✅
 
 
@@ -17497,8 +17524,8 @@ When it passes, commit and send it: [sending a package](pull-request.md).
 
 ---
 title: Sending a Package to amix
-summary: The pull request that adds a package to amix — fork and branch off master (the release line takes new packages), what the pull request must contain, what CI and the privacy check look at and what they do not, the licence rules (amix is MIT, a package keeps its upstream licence and ships its text; no CLA, no sign-off), review by the code owners and merge without squashing, and what happens after the merge.
-status: draft
+summary: The pull request that adds a package to amix — fork and branch off master (the release line takes new packages), what the pull request must contain, what CI and the privacy check look at and what they do not, the licence rules (amix is MIT, a package keeps its upstream licence and ships its text; no CLA, no sign-off), review and merge by the maintainers of amix without squashing, the contributor named as the package's maintainer, and what happens after the merge.
+status: reviewed
 ---
 
 # Sending a package to amix
@@ -17529,8 +17556,10 @@ to one topic: one package, or one package and the library it needs ✅.
 
 - **The package directory** `userland/packages/<name>/`: `package.sh`, the `prototype`
   (and `prototype.shared` for a shared variant), `build.sh` if the recipe has hooks, `patches/`
-  with each reason in its header, `tests/smoke.sh`, `man/` for pages of your own, and `README.md`
-  saying what the port needed and why.
+  with each reason in its header, `tests/smoke.sh`, `man/` for pages of your own, install scripts
+  if the package needs them (`INSTALL_SCRIPTS`, see
+  [how amix builds a package](package-system.md#install-scripts)), and `README.md` saying what the
+  port needed and why, with **you named as the package's maintainer**.
 - **The regenerated `userland/packages/INDEX.md` and `userland/packages/conf/`**, made with both
   packages directories ([walk-through §8](porting-walkthrough.md#8-regenerate-the-index-and-run-the-packages-check-run)).
   They are generated files: never edit them by hand.
@@ -17606,11 +17635,16 @@ python3 tools/privacy-check --range upstream/master..HEAD
 Exit 0 is clean, 1 lists the hits, 2 is a usage error ✅. Keep tool files out of the pull request
 in any case: amix carries none.
 
-## Review and merge ✅
+## Review and merge
 
-The code owners named in `.github/CODEOWNERS` review every pull request ✅. A pull request is
-**merged without squashing**, so its commits stay as written; `master` is never rewritten ✅.
-The recipe's `README.md` is where the reasons behind each seed and patch are written down ✅.
+The maintainers of amix review the pull request and merge it; today that is the project owner's
+account, the one entry in `.github/CODEOWNERS` ✅. Sending a package does not give you write access
+to amix, a code-owner entry or a merge of your own: the merge is always the maintainers' step. A
+pull request is **merged without squashing**, so its commits stay as written; `master` is never
+rewritten ✅.
+
+You are named as the package's maintainer in its `README.md`. That file is also where the reasons
+behind each seed and patch are written down ✅.
 
 ## After the merge ✅
 
@@ -17619,7 +17653,9 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
 - Packages reach users through a release's repository, `http://pkg.amigaux.org/<release>`. A
   **point release** adds to its release's repository without starting a new one ✅: 1.1.3
   (2026-11-27) was packages only, among them new ones (`x11contrib`, `regex`, `libjpeg`, `cxxrt`),
-  and a 1.1, 1.1.1 or 1.1.2 system took them with `apkg` ✅.
+  and a 1.1, 1.1.1 or 1.1.2 system took them with `apkg` ✅. A package can also be added between
+  releases: the package update of 2026-11-29 put `libsockfix` and the ZZ9000 ethernet modules into
+  the 1.1 repository with no new release number ✅.
 - **Publishing is a manual maintainer step** (pkgtools' `tools/repo/publish.sh`) ✅. The release
   step keeps every published file byte for byte and refuses a published name and version whose
   bytes differ ✅ — which is why a merged package's directory takes a new `PKGREV` for any later
@@ -17640,7 +17676,8 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
       passes; `make -C build test` passes.
 - [ ] `tests/smoke.sh` written for the Bourne shell; installed, smoke-tested, `pkgchk`ed and
       removed on an emulated Amix.
-- [ ] `README.md` gives the version choice, each configure seed and patch, and what was left out.
+- [ ] `README.md` gives the version choice, each configure seed and patch, and what was left out,
+      and names you as the package's maintainer.
 - [ ] `tools/privacy-check --range upstream/master..HEAD` is clean; no tool files; brief commit
       messages.
 - [ ] The pull request says what you ran and on what (emulator, CPU, kernel line).
@@ -17659,11 +17696,16 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
   CLA or sign-off, what never goes in, commit messages), `docs/RELEASING.md` (master never
   rewritten, releases, package updates), `docs/ci.md` and `.github/workflows/ci.yml` (the jobs; not
   yet required), `.github/CODEOWNERS`, `tools/privacy-check` (the five classes, `--range`, whose
-  commits are ours), at amix `caa8a427`, read 2026-11-27. ✅
+  commits are ours), at amix `caa8a427`, read 2026-11-27, and checked again at amix `2a4ea2ab`,
+  2026-11-30. ✅
 - amix `userland/packages/CONTRIBUTING.md` (rules, publishing is manual, pull requests never
   publish), `userland/packages/README.md` and `NOTICE` (licensing), `release/README.md` (a point
   release adds to its repository; published bytes kept), `docs/WHATS-NEW.md` 1.1.3, read
-  2026-11-27. ✅
+  2026-11-27; `docs/WHATS-NEW.md` (the package update of 2026-11-29) and `build/pkg/README.md`
+  (`INSTALL_SCRIPTS`) at amix `2a4ea2ab`, read 2026-11-30. ✅
+- The review policy for package pull requests (the maintainers of amix review and merge; the
+  contributor is named as the package's maintainer in its `README.md`), first-party record,
+  2026-11-30.
 - amix `userland/pkgtools/tools/repo/payload-licence-gate.py` (stock object code in a payload),
   read 2026-11-27. ✅
 - `tools/privacy-check --help` and an empty-range run in a fresh clone, 2026-11-27. ✅
@@ -17676,7 +17718,7 @@ The recipe's `README.md` is where the reasons behind each seed and patch are wri
 ---
 title: Porting Traps for Amix Packages
 summary: The traps a package author meets porting software to Amix (SVR4.0, 1992) with GCC 14 — FPU instructions a 68881/68882 or an FPU-less part lacks, the 68060's missing instructions, implicit declarations as errors and amix-decls.h, the libc gaps and who owns each symbol (libamixc99, amixrt, never acompat under GCC 14), 64-bit printf, configure probes, 14-byte file names on s5, the stock kernel's 16 MiB soft limits, /dev/urandom, relative symlinks, the pre-POSIX shell, and the older traps that still hold.
-status: draft
+status: reviewed
 ---
 
 # Porting traps for Amix packages
@@ -17863,8 +17905,13 @@ fall back as amix's `python3` wrapper does, when the device cannot be read ✅.
   ([package management](../how-it-works/package-management.md#unlisted-class-skipped)).
 - **A `BASEDIR` line stops the stock `pkgadd`**; amix packages use absolute paths ✅
   ([package management](../how-it-works/package-management.md#basedir-stops-stock-pkgadd)).
-- **Install scripts are an unproven path**: prefer pure file payloads ✅. A boot step goes in
-  `/etc/init.d` with its run-level links in the permitted bands, never under `/etc/rc.d` ✅.
+- **Prefer pure file payloads**: amix's porting notes still call SVR4 install scripts under the
+  1992 shell unproven ✅. Where a prototype line cannot say it, `INSTALL_SCRIPTS` names the
+  package's own `preinstall`, `postinstall`, `preremove` or `postremove`; `request` and
+  `checkinstall` are refused, and such a package installs without questions only through apkg's
+  engine, not the stock `pkgadd` ✅ ([install scripts](package-system.md#install-scripts)). A boot
+  step goes in `/etc/init.d` with its run-level links in the permitted bands, never under
+  `/etc/rc.d` ✅.
 - **No `.la` and no `.pc` files**: libtool's `.la` names the build tree, and Amix has no
   pkg-config ✅.
 - **The `NEEDED` name of a shared library is a file**: libtool's `libfoo.so.N.M.K` is renamed to
@@ -17913,6 +17960,9 @@ line with no newline ([quirk 88](../how-it-works/quirks.md#88-sed-drops-untermin
   `kernel/port/pkg/kernel-k46-m/pin.sh` (cut -56), `userland/base/CHANGELOG.md` 2026-10-31
   (`ULIMIT`), read 2026-11-27. ✅
 - amix `kernel/modules/random/README.md` (the devices and generator), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` (`INSTALL_SCRIPTS`),
+  `userland/packages/CONTRIBUTING.md` rule 5 and `docs/porting.md` (install scripts still
+  unproven); the other entries checked again there. ✅
 - [Toolchain](../drivers/toolchain.md), [quirks](../how-it-works/quirks.md) and
   [package management](../how-it-works/package-management.md) on this site, for the entries they
   cover in full. ✅
@@ -17925,7 +17975,7 @@ line with no newline ([quirk 88](../how-it-works/quirks.md#88-sed-drops-untermin
 ---
 title: Porting a Package with an LLM Tool
 summary: What to give an LLM coding tool (Claude Code, Codex and the like) before it ports a package to amix — the documents to read, the recipe shape it must follow, the build in amix's container, the gates as the judge rather than the exit status, the emulator test, the pull request, and how to report — with the mistakes such tools make on SVR4.0.
-status: draft
+status: reviewed
 ---
 
 # Porting a package with an LLM tool
@@ -18013,7 +18063,8 @@ holds one telnet session for a batch, since SVR4 `inetd` shuts a service off for
 ## 5. The pull request is yours
 
 The tool may prepare the branch and the commits; opening the pull request, and what it says, is the
-contributor's act. Before you open it:
+contributor's act, and the maintainers of amix review and merge it
+([sending a package](../pull-request.md#review-and-merge)). Before you open it:
 
 - run `tools/privacy-check --range upstream/master..HEAD`;
 - keep the tool's own files (`AGENTS.md`, `CLAUDE.md`, `.claude/`) out of the branch: amix carries
@@ -18048,7 +18099,8 @@ misbehaves) belongs in the recipe's `README.md` and in an issue or discussion on
 - amix `build/pkg/README.md`, `build/pkg/pkgbuild.sh`, `build/pkg/common/gcc14-env.sh`,
   `userland/packages/CONTRIBUTING.md`, `userland/packages/docs/porting.md` (§3.6 the shell, §7 the
   console and inetd), `tools/privacy-check` (classes 2 and 5), `CONTRIBUTING.md` (contributors'
-  commits kept as written), at amix `caa8a427`, read 2026-11-27. ✅
+  commits kept as written), at amix `caa8a427`, read 2026-11-27; checked again at amix
+  `2a4ea2ab`, 2026-11-30. ✅
 - The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅
 
 
@@ -18059,7 +18111,7 @@ misbehaves) belongs in the recipe's `README.md` and in an issue or discussion on
 ---
 title: An AGENTS.md for a Package Port
 summary: A ready-to-copy AGENTS.md for porting a package to amix with an LLM coding tool — read the grimoire and amix's packaging documents first, the recipe shape, build only in amix's container, the gates decide, no -Wno-error or CPU flags, the stock shell for anything on the box, regenerate the index, keep tool files out of the branch, brief commits, and how to report — with the reason behind each rule.
-status: draft
+status: reviewed
 ---
 
 # An AGENTS.md for a package port
@@ -18115,10 +18167,12 @@ The job: port [program and version] to Amiga UNIX (Amix), the SVR4.0 system for 
 - A build that exits 0 proves nothing. Read out/build/userland/[name].log: the gate lines
   decide. Assert in post_configure/post_build every answer a seed or flag was meant to give.
 - After any package.sh change: `python3 -I build/pkg/pkgmeta index userland/packages
-  userland/base/pkg`, `python3 -I build/pkg/pkgmeta fragments userland/packages
-  userland/base/pkg -o userland/packages/conf`, then `make -C build check-packages`. Never
-  edit INDEX.md or conf/ by hand.
-- A commit that touches the package directory after a release needs a new PKGREV.
+  userland/base/pkg -o userland/packages/INDEX.md`, `python3 -I build/pkg/pkgmeta fragments
+  userland/packages userland/base/pkg -o userland/packages/conf`, then
+  `make -C build check-packages`. Never edit INDEX.md or conf/ by hand.
+- Any commit to the package directory moves its epoch. A changed package takes a new PKGREV;
+  a change that must not move the bytes (a README line) needs SOURCE_EPOCH set in package.sh
+  first.
 
 ## 4. Anything that runs on the box
 
@@ -18159,7 +18213,7 @@ done or could not be checked.
 | Never acompat | under GCC 14 each compat symbol has one owner, `libamixc99` ✅ |
 | Exit status proves nothing | the toolchain history has silent miscompiles; the gates read the object code ✅ |
 | Regenerate with both directories | they are one catalog; CI's `check-packages` compares both ✅ (run) |
-| New `PKGREV` after a change | one version names one set of bytes, and the epoch moves with any commit to the directory ✅ |
+| New `PKGREV`, or a pinned `SOURCE_EPOCH` | one version names one set of bytes, and the epoch moves with any commit to the directory unless `SOURCE_EPOCH` holds it (rule 8 of amix's packages `CONTRIBUTING.md`) ✅ |
 | Pre-POSIX shell on the box | `/bin/sh` predates POSIX ✅ |
 | Short commands, one session | the console truncates canonical input at about 256 characters, and `inetd` throttles at 40 connections a minute ✅ |
 | Brief commits, no attribution, no tool files | amix's commit rules; the privacy check's classes 2 and 5 ✅ |
@@ -18176,7 +18230,8 @@ done or could not be checked.
 - amix `CONTRIBUTING.md`, `build/pkg/README.md`, `build/pkg/pkgbuild.sh`,
   `build/pkg/common/gcc14-env.sh`, `userland/packages/CONTRIBUTING.md`,
   `userland/packages/docs/porting.md` (§3.6, §7) and `tools/privacy-check`, at amix `caa8a427`,
-  read 2026-11-27. ✅
+  read 2026-11-27; checked again at amix `2a4ea2ab` (the `pkgmeta index` command in full, rule 8 on
+  the epoch), 2026-11-30. ✅
 - The runs of the [walk-through](../porting-walkthrough.md), 2026-11-27. ✅
 
 

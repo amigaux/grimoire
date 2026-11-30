@@ -108,7 +108,7 @@ nav:
       - "Case study: A4091 / 53C710 SCSI": drivers/a4091-53c710-driver.md
       - "Case study: Z3660 ethernet (zen0)": drivers/z3660-ethernet-driver.md
       - "Case study: Z3660 piscsi SCSI": drivers/z3660-scsi-driver.md
-  - Package development:
+  - Contributing packages:
       - How amix builds a package: packages/package-system.md
       - "From a tarball to a .pkg": packages/porting-walkthrough.md
       - Sending a package: packages/pull-request.md

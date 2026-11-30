@@ -1,7 +1,7 @@
 ---
 title: Porting Traps for Amix Packages
 summary: The traps a package author meets porting software to Amix (SVR4.0, 1992) with GCC 14 — FPU instructions a 68881/68882 or an FPU-less part lacks, the 68060's missing instructions, implicit declarations as errors and amix-decls.h, the libc gaps and who owns each symbol (libamixc99, amixrt, never acompat under GCC 14), 64-bit printf, configure probes, 14-byte file names on s5, the stock kernel's 16 MiB soft limits, /dev/urandom, relative symlinks, the pre-POSIX shell, and the older traps that still hold.
-status: draft
+status: reviewed
 ---
 
 # Porting traps for Amix packages
@@ -188,8 +188,13 @@ fall back as amix's `python3` wrapper does, when the device cannot be read ✅.
   ([package management](../how-it-works/package-management.md#unlisted-class-skipped)).
 - **A `BASEDIR` line stops the stock `pkgadd`**; amix packages use absolute paths ✅
   ([package management](../how-it-works/package-management.md#basedir-stops-stock-pkgadd)).
-- **Install scripts are an unproven path**: prefer pure file payloads ✅. A boot step goes in
-  `/etc/init.d` with its run-level links in the permitted bands, never under `/etc/rc.d` ✅.
+- **Prefer pure file payloads**: amix's porting notes still call SVR4 install scripts under the
+  1992 shell unproven ✅. Where a prototype line cannot say it, `INSTALL_SCRIPTS` names the
+  package's own `preinstall`, `postinstall`, `preremove` or `postremove`; `request` and
+  `checkinstall` are refused, and such a package installs without questions only through apkg's
+  engine, not the stock `pkgadd` ✅ ([install scripts](package-system.md#install-scripts)). A boot
+  step goes in `/etc/init.d` with its run-level links in the permitted bands, never under
+  `/etc/rc.d` ✅.
 - **No `.la` and no `.pc` files**: libtool's `.la` names the build tree, and Amix has no
   pkg-config ✅.
 - **The `NEEDED` name of a shared library is a file**: libtool's `libfoo.so.N.M.K` is renamed to
@@ -238,6 +243,9 @@ line with no newline ([quirk 88](../how-it-works/quirks.md#88-sed-drops-untermin
   `kernel/port/pkg/kernel-k46-m/pin.sh` (cut -56), `userland/base/CHANGELOG.md` 2026-10-31
   (`ULIMIT`), read 2026-11-27. ✅
 - amix `kernel/modules/random/README.md` (the devices and generator), read 2026-11-27. ✅
+- At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` (`INSTALL_SCRIPTS`),
+  `userland/packages/CONTRIBUTING.md` rule 5 and `docs/porting.md` (install scripts still
+  unproven); the other entries checked again there. ✅
 - [Toolchain](../drivers/toolchain.md), [quirks](../how-it-works/quirks.md) and
   [package management](../how-it-works/package-management.md) on this site, for the entries they
   cover in full. ✅

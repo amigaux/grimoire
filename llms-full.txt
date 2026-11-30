@@ -16616,7 +16616,7 @@ stale header against that wait, the link bit, the receive offset, and 2.8.0, 2.8
   `README.md` (the real-card results), `z3/module/zz9000eth.c`, `zzrx.h` (MIT; read for facts). The
   real-card result is their report 🟡.
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md)
-  §22, the 2026-11-30 ZZ9000 ethernet entry.
+  §21, the `kernel/drivers/zz9knet` entry (2026-11-30).
 
 
 ================================================================================

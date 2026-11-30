@@ -393,6 +393,19 @@ Three sibling repos published **2026-07-03** by **isoriano1968** (Ignacio Sorian
 
 > Cross-note for this project (the Z3660 family): the R6.3 tree's `hw/amix/rtg/<card>/` seam plus the `/dev/zz9000`-style char-framebuffer contract (SETMODE/GETFBINFO/mmap) is exactly the shape a future **Z3660 RTG** pairing would slot into — kernel driver at a free major + a new card subdir under `rtg/`. (Planning observation, not a repo fact.)
 
+### amix `kernel/drivers/zz9knet` — the ZZ9000's ethernet, char 57, `zzn0` (2026-11-30)
+- ✅/🟡 **2026-11-30 —** MNT's firmware (`main` 55948dc,
+  reports 1.13) and BlitterStudio's 2.8 line (2.8.0–2.9.1) differ in the receive window: release any value vs the
+  frame's serial or 1; 32 vs 128 frames; the old first-slot frame shown again (🟡, from the source) vs an all-zero
+  empty window; serials from 1 vs from 2, never 0 or 1; no link vs `0x8A` bit 8 (2.8.1 on, never cleared); the 2.8
+  line restarts its receive side on a MAC write, a send over 1 ms and (2.9.0 on) an async-send stall or an offset
+  change; told apart by `0xC0` ≥ 2.8 or `0x8A` bit 0; TX result in the high byte on both ✅. Amiberry behaves as
+  the 2.8 line without caps, link or restart ✅. amix `kernel/drivers/zz9knet` (char 57, `zzn0`, boot class on
+  6d6e:03/04 beside z3660rtg; kbootset 1.1.0.261128-47): 1.0.0-1 published 2026-11-29, 1.1.0-1 (both lines,
+  `fwline=`) in the tree 2026-11-30; emulation and host tests only ✅, no real card 🟡. The 2.8-line points were
+  first shown by pete02a's driver, whose real-card result (Zorro III, 2.9.1, 68040) is their report 🟡. ZZ9000
+  ethernet page, the registry (char 57 claimed; free 58–67, 69), the device list, Amiberry.
+
 ## 22. The 2026-10 currency sweep — modules, toolchains, stock facts, hardware, repositories (2026-10-29) ✅/🟡/🔴
 
 Grounding index for the pages updated on 2026-10-29. Each line names the page that carries the
@@ -766,14 +779,3 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   So per-process memory does not compare across the lines when the file is hot ✅. When and by which path the
   68030 kernel maps the pages is open 🔴 (no access history for text in a savestate). Kernel architecture,
   performance benchmarks, 68040/68060 status.
-- **2026-11-30 — MNT ZZ9000 ethernet: two firmware lines and the zz9knet module.** MNT's firmware (`main` 55948dc,
-  reports 1.13) and BlitterStudio's 2.8 line (2.8.0–2.9.1) differ in the receive window: release any value vs the
-  frame's serial or 1; 32 vs 128 frames; the old first-slot frame shown again (🟡, from the source) vs an all-zero
-  empty window; serials from 1 vs from 2, never 0 or 1; no link vs `0x8A` bit 8 (2.8.1 on, never cleared); the 2.8
-  line restarts its receive side on a MAC write, a send over 1 ms and (2.9.0 on) an async-send stall or an offset
-  change; told apart by `0xC0` ≥ 2.8 or `0x8A` bit 0; TX result in the high byte on both ✅. Amiberry behaves as
-  the 2.8 line without caps, link or restart ✅. amix `kernel/drivers/zz9knet` (char 57, `zzn0`, boot class on
-  6d6e:03/04 beside z3660rtg; kbootset 1.1.0.261128-47): 1.0.0-1 published 2026-11-29, 1.1.0-1 (both lines,
-  `fwline=`) in the tree 2026-11-30; emulation and host tests only ✅, no real card 🟡. The 2.8-line points were
-  first shown by pete02a's driver, whose real-card result (Zorro III, 2.9.1, 68040) is their report 🟡. ZZ9000
-  ethernet page, the registry (char 57 claimed; free 58–67, 69), the device list, Amiberry.

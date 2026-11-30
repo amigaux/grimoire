@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-11-30 — ZZ9000 ethernet; quirk 104, the netstat address cache (ff3ee20, edea49d, d24d4ed)
+
+ZZ9000 ethernet: a case study of the card's two firmware lines (MNT 1.x and the 2.8 line) and the zz9knet module (char 57, zzn0), tested in emulation only, crediting pete02a's real-card findings; the major registry claims char 57 (free now 58–67, 69). Quirk 104: netstat and ifconfig cache kernel addresses in /etc/netstat_data, so a disk moved to a machine whose kernel loads elsewhere reads other memory until the file is removed.
+
 ## 2026-11-22 — Hydra links point at amigaux/hydra-amix (4e65795)
 
 The isoriano1968 URL no longer resolves; hydra-amix links point at amigaux/hydra-amix, and citations of the stock /usr/sys and boot files link the tree at dcb7d24.

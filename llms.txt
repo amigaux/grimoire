@@ -64,6 +64,7 @@ For the full corpus in one file, see [llms-full.txt](llms-full.txt).
 - [Case Study: mesa-amix (Mesa 3.1)](docs/drivers/case-studies/mesa31.md): OpenGL on Amix — Mesa 3.1 software rendering via the Xlib driver against Xzz9000; static libGL/GLU/glut bootstrap, no server-side GLX.
 - [Case Study: A4091 / 53C710 SCSI driver](docs/drivers/a4091-53c710-driver.md): booting Amix from a Zorro III A4091 — the 68030 TT-gap obstacle, sptalloc, the 53C710 SCRIPTS driver, and chipset-gated auto-detection (emulation-proven); Zorro III DMA into Z3660 RAM on real hardware, the A4092 CPLD 1.4.21 CTEST8.SM bus-grant gate and other 53C710 behaviours, the A4000T onboard 53C710 (fixed $DD0000, readable only after the ROM's NCR driver), and why a Z3660 in 68030 mode cannot do bus-master DMA.
 - [Case Study: Z3660 ethernet driver (zen0)](docs/drivers/z3660-ethernet-driver.md): native SVR4 STREAMS/DLPI driver for the Z3660 accelerator's onboard Zynq ethernet — the firmware frame-mailbox protocol, polled RX (no int2_tbl), the INT6 interrupt-storm fix; full bidirectional TCP/IP on real hardware (A4000 + Z3660, 2026-06).
+- [Case Study: ZZ9000 ethernet driver (zzn0)](docs/drivers/zz9000-ethernet.md): the MNT ZZ9000's ethernet under its two firmware lines (MNT 1.x and the 2.8 line: release by serial, empty window, backlog, restarts, 0x8A capabilities and link) and the amigaux zz9knet module (char 57, zzn0, both kernel lines, Zorro II/III, polled or INT6/INT2); tested in emulation only, a real-card result reported by pete02a for their own driver.
 - [Case Study: Z3660 piscsi SCSI driver (z3660.c)](docs/drivers/z3660-scsi-driver.md): the Z3660's onboard "SCSI" is not a SCSI chip but the PiStorm piscsi register mailbox ported to its Zynq ARM — a ~5-poke synchronous block driver, the multi-method detect that cleared a silent hang, and the firmware-emulator bug that masqueraded as a driver hang; booted Amix multiuser with root on real hardware (A4000 + Z3660, 2026-06), first try; the FPGA address-capture race (back-to-back accesses landing at previous AND current address) and the arm-every-write rule; the 68060 cache arm.
 
 ## Custom boot & install disks
@@ -77,7 +78,7 @@ For the full corpus in one file, see [llms-full.txt](llms-full.txt).
 ## Reference
 - [Version Matrix](docs/reference/versions.md): Commodore versions 1.1 to 2.1c, the stock kernels by sha256, and why amigaux release numbers (1.0, 1.1) are not Commodore's.
 - [Device & Card Reference](docs/reference/device-list.md)
-- [Major-Number Registry](docs/reference/major-number-registry.md): every known cdevsw/bdevsw/vfssw/AutoConfig claim across the community trees — the live 47 collision and the resolved 48 one, the free ranges (57–67, 69; the 1.1 module registry holds 48, 49, 51–56, 68), and the conventions for adding a driver.
+- [Major-Number Registry](docs/reference/major-number-registry.md): every known cdevsw/bdevsw/vfssw/AutoConfig claim across the community trees — the live 47 collision and the resolved 48 one, the free ranges (58–67, 69; the 1.1 module registry holds 48, 49, 51–57, 68), and the conventions for adding a driver.
 - [Command Cheat Sheet](docs/reference/commands-cheatsheet.md)
 - [Bibliography & Sources](docs/reference/bibliography.md)
 

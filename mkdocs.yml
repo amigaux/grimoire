@@ -107,6 +107,7 @@ nav:
       - "Case study: mesa 3.1": drivers/case-studies/mesa31.md
       - "Case study: A4091 / 53C710 SCSI": drivers/a4091-53c710-driver.md
       - "Case study: Z3660 ethernet (zen0)": drivers/z3660-ethernet-driver.md
+      - "Case study: ZZ9000 ethernet (zzn0)": drivers/zz9000-ethernet.md
       - "Case study: Z3660 piscsi SCSI": drivers/z3660-scsi-driver.md
   - Boot & install disks:
       - Boot floppy anatomy: boot-disks/anatomy-boot-adf.md

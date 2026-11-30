@@ -60,6 +60,7 @@ order=(
   docs/drivers/case-studies/mesa31.md
   docs/drivers/a4091-53c710-driver.md
   docs/drivers/z3660-ethernet-driver.md
+  docs/drivers/zz9000-ethernet.md
   docs/drivers/z3660-scsi-driver.md
   docs/boot-disks/anatomy-boot-adf.md
   docs/boot-disks/anatomy-root-adf.md

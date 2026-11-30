@@ -43,7 +43,7 @@ The cross-tree claim map outgrew this page. **[The Major-Number Registry](major-
 now carries every known `cdevsw[]`/`bdevsw[]`/`vfssw[]`/AutoConfig claim across the community trees —
 including the live collision (stock `mx` vs `hydra` at char 47; the `z3660eth`-vs-unpublished-`random`
 collision at char 48 was **resolved** when `z3660eth` moved to 51 on 2026-07-30), the free ranges
-(57–67, 69; the 1.1 module registry holds 48, 49, 51–56 and 68; `CDEVSIZE` = 70 so nothing above 69 exists), and the
+(58–67, 69; the 1.1 module registry holds 48, 49, 51–57 and 68; `CDEVSIZE` = 70 so nothing above 69 exists), and the
 conventions for adding a driver ✅. Pick your slot there.
 
 ### Minor-number encoding for the SCSI disk (major 18)
@@ -152,6 +152,7 @@ These appear in the brief but without an authoritative major/minor pairing, so t
 | `aen0` | A2065 Ethernet **network interface** (an `ifconfig` name, not a `/dev` node — but the underlying `aen` LANCE driver **does occupy char major 18** in `cdevsw[]`; see the [registry](major-number-registry.md)) ✅ | ✅ |
 | `hya0` | Hydra network interface name (linked via `slink` from the char-47 driver) ✅ | ✅ |
 | `zen0` | Z3660 onboard-ethernet interface name (linked via `slink` from the char-51 driver) ✅ | ✅ |
+| `zzn0`, `zzn1` | MNT ZZ9000 ethernet interface names, from the char-57 `zz9knet` module (`/dev/zzn0`), brought up by `ifup` from `/etc/inet/interfaces` ✅ | ✅ |
 
 **Note:** `aen0`, `hya0` and `zen0` are *interface* names managed via `ifconfig`/STREAMS, distinct from `/dev` device-file majors. The underlying A2065 LANCE driver source lives in `aen/` in the kernel tree (both the hydra and z3660eth drivers were modelled on it) ✅.
 
@@ -219,6 +220,7 @@ The A2410 is the *officially* supported color option; the modern community route
 | **Ariadne I** | — | Via Gateway! Vol.2 drivers | 🟡 |
 | **Hydra AmigaNet** | `hya0` (char 47) | Via the modern `hydra-amix` STREAMS/DLPI driver (NE2000/DP8390); **works on real hardware (2026-06)** — ARP + ICMP ping verified | ✅ |
 | **Z3660** (accelerator onboard ethernet) | `zen0` (char 51) | Via the modern `z3660eth` STREAMS/DLPI driver (Zynq GEM over the firmware mailbox, **not** chip-level); **works on real hardware (2026-06)** — full bidirectional TCP/IP, telnet/ftp | ✅ |
+| **MNT ZZ9000** (graphics card's ethernet) | `zzn0` (char 57) | Via the amigaux `zz9knet` module (1.0.0-1 in the 1.1 repository, 2026-11-29), Zorro II or III, both kernel lines; **tested in emulation only** — see [ZZ9000 ethernet driver](../drivers/zz9000-ethernet.md) | 🟡 |
 
 Hydra's AutoConfig identity is **ID 2121/1 (`0x08490001`)**, rev 1.2a, with 10Base2 + 10BaseT ✅. The Z3660 accelerator's AutoConfig id is **`0x144B0001`** (combo base `0x10000000` on AGA), station MAC `00:80:51:01:02:03` observed on the wire ✅. See [Networking](../how-it-works/networking.md).
 
@@ -258,3 +260,4 @@ On a running system, list the device nodes and read their major/minor with `ls -
 - a4091.device open-source project: [`A4091/a4091-software`](https://github.com/A4091/a4091-software) (A4091 ROM + SCRIPTS assembler).
 - [`amigaux/amix` `kernel/drivers/z3660eth`](https://github.com/amigaux/amix/tree/master/kernel/drivers/z3660eth) (formerly the amix-z3660net project) — the native `z3660eth` STREAMS/DLPI driver (`src/z3660eth.{c,h}`, `driver.conf`'s `net z3660eth … 51 zen` stanza, 48 until 2026-07-30), **validated on a real A4000 + Z3660, 2026-06-21** ✅: `cdevsw` char major **51** (48 at the time of that validation), tag `zen` / interface `zen0`, AutoConfig `0x144B0001`, combo base `0x10000000`, MAC `00:80:51:01:02:03`. See [the Z3660 ethernet driver](../drivers/z3660-ethernet-driver.md).
 - [`amigaux/amix` `kernel/drivers/z3660scsi`](https://github.com/amigaux/amix/tree/master/kernel/drivers/z3660scsi) @ `af5e643` (formerly `0d67693` in the amix-z3660scsi project) — the native `z3660` piscsi **block** driver (`src/z3660.c`, `driver.conf`'s `0x144B0001 z3660queue "Z3660 SCSI" z3660.c probe=z3660present` stanza, which the [amix-kerntools](https://github.com/jusii/amix-kerntools) `amix-build` harness turns into the `scsicard[]` row and probe hook of the stock `sd.c`), **validated on a real A4000 + Z3660, 2026-06-12/13** ✅: registers in `sd.c`'s `scsicard[]` (block major 18 / char major 40), root disk `/dev/rdsk/c6d0s1`, AutoConfig `0x144B0001`, fixed combo base `0x10000000`. See [the Z3660 piscsi SCSI driver](../drivers/z3660-scsi-driver.md).
+- [`amigaux/amix` `kernel/drivers/zz9knet`](https://github.com/amigaux/amix/tree/master/kernel/drivers/zz9knet) @ `b11261a0` — `README.md`, `man/zz9knet.7`, `module/Master` (char 57, `zzn0`/`zzn1`, emulation only), and the 1.1 catalog (1.0.0-1), read 2026-11-30 ✅.

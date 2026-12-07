@@ -8178,7 +8178,7 @@ instance <n>` when it falls back, unless its IPC logging is off).
 
 ---
 title: Putting Amix on your real LAN (Amiberry)
-summary: How to make an Amiberry-emulated Amix a real host on your physical LAN — static IP, gateway, DNS and internet, surviving reboot — with the A2065 on a routed TAP plus proxy ARP for the guest's address only; on amigaux 1.1 the guest needs one line in /etc/inet/interfaces, and the stock 2.1 file edits are kept for systems without amix-base. Names the two other ways (Amiberry's user-mode network, and a bridge with DHCP on an emulated X-Surf-100).
+summary: How to make an Amiberry-emulated Amix a real host on your physical LAN — static IP, gateway, DNS and internet, surviving reboot — with the A2065 on a routed TAP plus proxy ARP for the guest's address only; on amigaux 1.1 the guest needs one line in /etc/inet/interfaces, and the stock 2.1 file edits are kept for systems without amix-base. Starts with the easiest way, Amiberry's user-mode network (slirp: one .uae line, no host set-up, the guest's default `* dhcp` works, outbound only), and names a bridge with DHCP on an emulated X-Surf-100.
 status: draft
 ---
 
@@ -8213,12 +8213,67 @@ It builds on the conceptual [networking page](../how-it-works/networking.md) (th
 
 | Way | When to choose it | Status |
 |---|---|---|
-| **A routed TAP with proxy ARP** (this page) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1) |
-| **Amiberry's user-mode network** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with no host set-up and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | 🔴 being checked |
+| **[Amiberry's user-mode network](#slirp)** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with nothing set up on the host and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | ✅ (2026-12-07, amigaux 1.1.4) |
 | **A bridge, with DHCP, on an emulated X-Surf-100** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server (`xsf0 dhcp`) | 🔴 being checked |
+| **A routed TAP with proxy ARP** ([Step 1](#step-1-host-side-proxy-arp-routed-tap) onwards) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1) |
 
-The last two are named here so that you can choose; this page will describe them once they
-have been run.
+The bridge is named here so that you can choose; this page will describe it once it has been
+run.
+
+## The easiest way: Amiberry's user-mode network (slirp) {#slirp}
+
+Amiberry can carry the guest's traffic itself, through its built-in user-mode network stack
+(slirp). Nothing is set up on the host, nothing runs as root, and an amigaux 1.1 guest needs no
+change at all: the `* dhcp` line a fresh install writes in `/etc/inet/interfaces` takes its
+address from Amiberry ✅.
+
+**In the `.uae` file**, one line for an A2065:
+
+```
+a2065=slirp
+```
+
+or, for an X-Surf-100 (Zorro II), two:
+
+```
+xsurf100z2_rom_file=:ENABLED
+xsurf100z2_rom_options=slirp
+```
+
+**In the guest**, nothing. At boot `ifup` takes a DHCP lease from Amiberry and sets ✅:
+
+| | |
+|---|---|
+| Address | `10.0.2.15/24` (on `aen0`, or `xsf0` for the X-Surf-100) |
+| Default route | `10.0.2.2` |
+| Name server | Amiberry's own, at `.3` of the same network, in `/etc/resolv.conf` |
+
+With that, `ping pkg.amigaux.org`, `apkg update` and `apkg install` work ✅. If you have
+changed the `interfaces` file to a static line for your LAN, put `* dhcp` back for this way.
+
+**What it does not do:**
+
+- **Nothing reaches the guest by its address.** `10.0.2.15` exists only inside the emulator;
+  the host and other machines reach the guest only through ports you forward (below) ✅.
+- **One network card per emulator** on this way 🟡.
+- **No ZZ9000 yet.** The ZZ9000's network did not come up on slirp in the same test 🔴.
+
+**Reaching the guest from the host: forwarded ports.** Each `slirp_redir` line in the `.uae`
+file forwards one port of the host to one port of the guest, as
+`slirp_redir=tcp:<host port>:<guest port>:10.0.2.15` ✅:
+
+```
+slirp_redir=tcp:2323:23:10.0.2.15
+```
+
+and then, on the host, `telnet 127.0.0.1 2323` logs in to the guest ✅. Use host ports from
+1024 up. Amiberry also has a variant, `a2065=slirp_inbound`, that opens the guest's ports 21–23
+and 80 on the host under the same numbers ✅, but an ordinary Linux user may not open ports
+below 1024, so it gives nothing more than `slirp_redir` lines 🟡.
+
+**FTP through a forwarded port** works only in active mode, and not from `127.0.0.1`: connect to
+the host's own LAN address and the forwarded port, with passive mode off ✅. A passive transfer
+timed out, and an active one to `127.0.0.1` failed with `425 Can't build data connection` ✅.
 
 ## Why this works on Amiberry (and the design choice)
 
@@ -8671,6 +8726,14 @@ Useful for automation / agents driving Amix without a visible window:
   wired home `/24`, which chose two addresses by `ping` and the router as gateway, and warned
   about an existing tap that no saved file named ✅. Not run as root on a live LAN 🟡.
 - First-hand reproduction, 2026-06-02: Amiberry 8.1.6 (`a2065=tap0`, A2065 attached to a host TAP, MAC `00:80:10:00:00:38`), Amix 2.1 on `Amix.hdf` at `scsi6_a3000`; host = Linux on `192.0.2.0/24` with Docker. Verified host↔guest, gateway/DNS/internet, inbound telnet/ftp, and **reboot persistence** (aen0/route/DNS auto-up after `shutdown -i6`).
+- A test run on 2026-12-07: a fresh amigaux 1.1.4 install (68030) left at its defaults (`* dhcp`),
+  under an Amiberry 8.4.2-based build (commit `9d0119a`), with `a2065=slirp`, with the X-Surf-100
+  on slirp, with the ZZ9000 on slirp, and with `a2065=slirp_inbound`: the lease and resolver
+  above, `ping`, `apkg update` and `apkg install`, telnet through a `slirp_redir` port, FTP
+  through a forwarded port in active and passive mode from `127.0.0.1` and from the host's LAN
+  address ✅; the ZZ9000 without network 🔴. Amiberry's source at that commit: `src/slirp/ctl.h`
+  (the guest's `10.0.2.15`), `src/cfgfile.cpp` (the `slirp_redir` fields), `src/ethernet.cpp`
+  (`slirp_inbound`: ports 21–23 and 80) ✅.
 - Amiberry 8.0.0 release + PRs [#1784](https://github.com/BlitterStudio/amiberry/pull/1784) (TAP backend, `a2065=tap0`/`a2065=br0`), [#1777](https://github.com/BlitterStudio/amiberry/pull/1777) (PCAP bridged rewrite), [#1774](https://github.com/BlitterStudio/amiberry/pull/1774) (config parse fix). Source: `src/cfgfile.cpp`, `src/ethernet.cpp`, `src/osdep/amiberry_uaenet.cpp`, `src/a2065.cpp`.
 - Amix boot path: `/etc/inittab` (`S2::sysinit:/etc/sysinit`), `/etc/sysinit` (`domainname \`cat /etc/domain\``), `/etc/init.d/inetinit`, `/etc/inet/network-config` (`ifconfig aen0 \`uname -n\` up -trailers`), `/etc/inet/rc.inet` — read directly off the running system.
 - DNS enable: `/etc/netconfig.DNS` (adds `/usr/lib/resolv.so`), `/usr/lib/libsockdns.so` — present on the install; the `domain`-append behaviour matches [amigaunix.com networking notes](https://www.amigaunix.com/doku.php/networking) and was confirmed via a `gethostbyname()` probe.

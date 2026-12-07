@@ -23,8 +23,9 @@ guest's ARP for the gateway gets an answer; only the guest is behind it.
 Run as a service on a host with a wired and a wireless interface in the guest's subnet,
 Docker present and `ETH` pinned: the host holds exactly one proxy entry, the guest's
 address on the wired interface; `proxy_arp` reads `0` on both LAN interfaces and `1` on
-the TAP; and the ARP check below comes out as written ✅. Guest traffic end to end over
-the TAP in this form has not been run yet (no guest was booted on it) 🟡.
+the TAP; and the ARP check below comes out as written ✅. Guest traffic over the TAP in
+this form ran on 2026-12-07 with an amigaux 1.1.4 guest: from the host, and a ping from
+another LAN machine, whose neighbour table held the guest's address with the host's MAC ✅.
 
 With nothing set, `amix-lan-up.sh` works out the LAN interface (the default route's), the
 gateway and two free addresses of that subnet, from the top of the range down, skipping any
@@ -32,10 +33,12 @@ that is the host's, the gateway, in the neighbour table, or answers `arping` (as
 `ping`. It uses only a private subnet of `/24` to `/30`, stops and asks for `ETH=` when the
 default-route interface is wireless or another interface shares its subnet, saves the choice
 in `/var/lib/amix-lan/addresses` for every later run, and prints the `.uae` lines and the
-guest's `/etc/inet/interfaces` lines. `--dry-run` prints the choice and changes nothing 🟡
-(dry runs against stubbed `ip`, `arping` and `ping`, and one `--dry-run` without root on a
-live host; not run as root on a live LAN). A tap that already exists is used only when the
-saved file names it: one that another program made stops a real run (set `TAP=<name>`).
+guest's `/etc/inet/interfaces` lines. `--dry-run` prints the choice and changes nothing ✅
+(run as root with no values on a wired home `/24`: the choice, a second run, the guest, and
+the down script; that host had no `arping`, so it probed with `ping` alone, and the `arping`
+path and the refusals are checked against stubs only 🟡). A tap that already exists is used
+only when the saved file names it: one that another program made stops a real run (set
+`TAP=<name>`).
 
 Why routed rather than a true L2 bridge:
 
@@ -54,7 +57,7 @@ Why routed rather than a true L2 bridge:
 | File | Purpose |
 |---|---|
 | `amix-lan-up.sh`   | Idempotent host setup: chooses or reuses the interface and addresses, then TAP, proxy ARP for the guest's address, ip_forward, `/32` route, forward rules (Docker-aware); prints the guest's lines. `--dry-run` changes nothing. |
-| `amix-lan-down.sh` | Full teardown of the set-up the saved file names (another program's tap is never touched); clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left (dry run only 🟡). Keeps the saved file. An earlier version's set-up, with no saved file: `sudo env GUEST_IP=<address> sh amix-lan-down.sh`. |
+| `amix-lan-down.sh` | Full teardown of the set-up the saved file names (another program's tap is never touched); clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left ✅. Keeps the saved file on purpose; `sudo rm /var/lib/amix-lan/addresses` after it leaves the host as it was. An earlier version's set-up, with no saved file: `sudo env GUEST_IP=<address> sh amix-lan-down.sh`. |
 | `amix-lan.service` | systemd unit so the host side comes up at boot (after `docker.service`). |
 | `amixsh.py`        | Run shell commands on Amix over telnet, scripted (no PTY). Good for automation / agents. [Limits and exit status](#amixshpy-limits-and-exit-status) below. |
 | `test-amixsh.py`   | Tests for `amixsh.py`'s exit status against a fake login and shell. Needs no Amix box, and so tests the script's logic, not a real tty. |
@@ -153,7 +156,8 @@ Set `TAP_OWNER` to the user who runs Amiberry: started from systemd there is no 
 user, so without it the TAP is created owned by root ✅. The unit starts and restarts
 cleanly with these scripts, including a restart over the rules an older version left ✅.
 
-Undo: `sudo systemctl disable --now amix-lan.service` (it runs `amix-lan-down.sh`).
+Undo: `sudo systemctl disable --now amix-lan.service` (it runs `amix-lan-down.sh`), then
+`sudo rm /var/lib/amix-lan/addresses` if the addresses should be chosen afresh.
 
 ## Check the ARP answers
 

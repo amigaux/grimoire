@@ -39,8 +39,10 @@
 # Idempotent. Run as root. Tested 2026-06 on Ubuntu-family host with Docker
 # present, Amiberry 8.1.6, Amix 2.1 (SVR4.0), with the interface-wide LAN-side
 # proxy ARP of that time. The per-address form has run as the service on a host
-# with ETH pinned; guest traffic over it, the ETH guard and the address choice on
-# a live host have not been run yet (dry runs against stubs only).
+# with ETH pinned, and on 2026-12-07 with no values on a wired home /24 with an
+# amigaux 1.1.4 guest: the choice (probed with ping; no arping on that host),
+# a second run, guest traffic from the host and the LAN, and amix-lan-down.sh.
+# The wireless and two-interface refusals and the arping probe ran against stubs.
 set -e
 
 DRY=0

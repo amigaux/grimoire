@@ -1,6 +1,6 @@
 ---
 title: Putting Amix on your real LAN (Amiberry)
-summary: How to make an Amiberry-emulated Amix a real host on your physical LAN — static IP, gateway, DNS and internet, surviving reboot — with the A2065 on a routed TAP plus proxy ARP for the guest's address only; on amigaux 1.1 the guest needs one line in /etc/inet/interfaces, and the stock 2.1 file edits are kept for systems without amix-base. Starts with the easiest way, Amiberry's user-mode network (slirp: one .uae line, no host set-up, the guest's default `* dhcp` works, outbound only), and names a bridge with DHCP on an emulated X-Surf-100.
+summary: How to make an Amiberry-emulated Amix a real host on your physical LAN — static IP, gateway, DNS and internet, surviving reboot — with the A2065 on a routed TAP plus proxy ARP for the guest's address only; on amigaux 1.1 the guest needs one line in /etc/inet/interfaces, and the stock 2.1 file edits are kept for systems without amix-base. Starts with the easiest way, Amiberry's user-mode network (slirp: one .uae line, no host set-up, the guest's default `* dhcp` works, outbound only), then a bridge with DHCP on an emulated X-Surf-100 (guest untouched; run in a private network namespace).
 status: draft
 ---
 
@@ -36,11 +36,8 @@ It builds on the conceptual [networking page](../how-it-works/networking.md) (th
 | Way | When to choose it | Status |
 |---|---|---|
 | **[Amiberry's user-mode network](#slirp)** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with nothing set up on the host and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | ✅ (2026-12-07, amigaux 1.1.4) |
-| **A bridge, with DHCP, on an emulated X-Surf-100** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server (`xsf0 dhcp`) | 🔴 being checked |
-| **A routed TAP with proxy ARP** ([Step 1](#step-1-host-side-proxy-arp-routed-tap) onwards) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1) |
-
-The bridge is named here so that you can choose; this page will describe it once it has been
-run.
+| **[A bridge, with DHCP, on an emulated X-Surf-100](#bridge)** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server, with nothing typed in the guest | ✅ guest half, in a private network namespace (2026-12-07, amigaux 1.1.4); 🟡 on a real host bridge |
+| **A routed TAP with proxy ARP** ([Step 1](#step-1-host-side-proxy-arp-routed-tap) onwards) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1; 2026-12-07, amigaux 1.1.4) |
 
 ## The easiest way: Amiberry's user-mode network (slirp) {#slirp}
 
@@ -62,23 +59,45 @@ xsurf100z2_rom_file=:ENABLED
 xsurf100z2_rom_options=slirp
 ```
 
+or, for a ZZ9000, the board's own lines and its network ✅:
+
+```
+gfxcard_type=ZZ9000_Z3
+gfxcard_size=128
+zz9000_net=slirp
+```
+
+Leave out `zz9000_net=slirp` and the Amiberry build tested leaves the ZZ9000's ethernet
+disconnected: its driver loads and asks for a lease, but `zzn0` never comes up ✅.
+
 **In the guest**, nothing. At boot `ifup` takes a DHCP lease from Amiberry and sets ✅:
 
 | | |
 |---|---|
-| Address | `10.0.2.15/24` (on `aen0`, or `xsf0` for the X-Surf-100) |
+| Address | `10.0.2.15/24` (on `aen0`; `xsf0` for the X-Surf-100, `zzn0` for the ZZ9000) |
 | Default route | `10.0.2.2` |
 | Name server | Amiberry's own, at `.3` of the same network, in `/etc/resolv.conf` |
 
 With that, `ping pkg.amigaux.org`, `apkg update` and `apkg install` work ✅. If you have
 changed the `interfaces` file to a static line for your LAN, put `* dhcp` back for this way.
+The guest answers on the network about 30 seconds after the emulator starts (46 seconds with
+the ZZ9000) ✅. A first boot left at its defaults names the machine `amix-ffff`, since
+Amiberry's DHCP gives no host name, and it keeps that name until a line of the `interfaces`
+file gives one with `name` ✅.
 
 **What it does not do:**
 
 - **Nothing reaches the guest by its address.** `10.0.2.15` exists only inside the emulator;
   the host and other machines reach the guest only through ports you forward (below) ✅.
-- **One network card per emulator** on this way 🟡.
-- **No ZZ9000 yet.** The ZZ9000's network did not come up on slirp in the same test 🔴.
+- **One network card per emulator** on this way: a second card on slirp is refused with
+  `SLIRP is already in use by another network card` ✅.
+- **No IP datagrams larger than the MTU.** A guest datagram that slirp must reassemble from
+  fragments (NFS over UDP with 8 KiB transfers, or `ping` with a large packet size) can crash
+  Amiberry: a fault in slirp's fragment reassembly that GCC 15 at `-O2` brings out 🟡 (from
+  source and the original NFS case; the build tested carries a fix, and whether a released
+  Amiberry binary is affected depends on its compiler, not checked). TCP (telnet, FTP, ssh,
+  `apkg`) and DNS do not fragment, and nothing a stock install does by default sends such
+  datagrams 🟡; 4 MiB copied each way by `scp` and the `apkg` runs crossed slirp without it ✅.
 
 **Reaching the guest from the host: forwarded ports.** Each `slirp_redir` line in the `.uae`
 file forwards one port of the host to one port of the guest, as
@@ -86,16 +105,69 @@ file forwards one port of the host to one port of the guest, as
 
 ```
 slirp_redir=tcp:2323:23:10.0.2.15
+slirp_redir=tcp:2222:22:10.0.2.15
 ```
 
-and then, on the host, `telnet 127.0.0.1 2323` logs in to the guest ✅. Use host ports from
-1024 up. Amiberry also has a variant, `a2065=slirp_inbound`, that opens the guest's ports 21–23
-and 80 on the host under the same numbers ✅, but an ordinary Linux user may not open ports
-below 1024, so it gives nothing more than `slirp_redir` lines 🟡.
+and then, on the host ✅:
 
-**FTP through a forwarded port** works only in active mode, and not from `127.0.0.1`: connect to
-the host's own LAN address and the forwarded port, with passive mode off ✅. A passive transfer
-timed out, and an active one to `127.0.0.1` failed with `425 Can't build data connection` ✅.
+```sh
+telnet 127.0.0.1 2323                     # the guest's login prompt
+ssh -p 2222 root@127.0.0.1                # the guest's dropbear, with a stock OpenSSH client
+scp -O -P 2222 file root@127.0.0.1:/tmp/  # -O: see below
+```
+
+- **The guest's address cannot be left out.** `slirp_redir=tcp:2347:23` is accepted, and a
+  connection to the port is opened and closed at once ✅.
+- **Use host ports from 1024 up.** Amiberry's variant `a2065=slirp_inbound` forwards the
+  host's ports 21, 22, 23 and 80 to the guest, but an ordinary Linux user may not open ports
+  below 1024: as such a user it opens nothing and logs nothing ✅. On a host that runs its own
+  SSH server, `ssh -p 22 localhost` then logs in to the host, not the guest 🟡.
+- **`scp` needs `-O`.** OpenSSH 9 and later copy over SFTP by default, and the dropbear
+  package has no SFTP server, so a plain `scp` ends with `scp: Connection closed` ✅; `-O` uses
+  the old protocol, which works (4 MiB each way, the same SHA-256 at both ends) ✅. `sftp` fails
+  for the same reason 🟡. `ssh` needs no option ✅.
+- **FTP** (`slirp_redir=tcp:2121:21:10.0.2.15`) works only in active mode, and not from
+  `127.0.0.1`: connect to the host's own LAN address and the forwarded port, with passive mode
+  off ✅. A passive transfer timed out, and an active one to `127.0.0.1` failed with
+  `425 Can't build data connection` ✅.
+
+## A bridge, with DHCP, on an emulated X-Surf-100 {#bridge}
+
+The guest becomes one more machine on your wired LAN and takes its address, router and name
+servers from your DHCP server, as a fresh amigaux 1.1 install's `* dhcp` line asks; nothing is
+typed in the guest. The host puts its wired interface and a tap into one bridge.
+
+**How far this has been run:** the guest half in full (a lease within 30 seconds, the router
+and name server from DHCP, `apkg update` and `apkg install`) ✅, on a bridge and tap built the
+same way inside a private network namespace on the host, with a DHCP server (dnsmasq) on the
+bridge standing in for your router. A bridge holding a real host's wired interface has not
+been run 🟡.
+
+**In the `.uae` file**, on the Amiberry build tested ✅:
+
+```
+xsurf100z2_rom_file=:ENABLED
+xsurf100z2_rom_options=mac=02:00:00:00:00:50,tap0
+```
+
+Give each emulated machine its own MAC address.
+
+**On the host**, as root, once per start of the host 🟡 (the commands of the namespace run,
+not run on a real host's interface):
+
+```sh
+ip link add br0 type bridge
+ip link set <wired interface> master br0     # its address must move to br0
+ip tuntap add dev tap0 mode tap user <your user name>
+ip link set tap0 master br0
+ip link set tap0 up
+ip link set br0 up
+```
+
+then give `br0` the host's address, by a DHCP client on `br0` or a bridge profile in
+NetworkManager. Until then the host itself is off the network, so do not do this over a
+remote login to the host 🟡. A wireless interface cannot be put in such a bridge in the
+usual way; use the [user-mode network](#slirp) or the routed TAP there 🟡.
 
 ## Why this works on Amiberry (and the design choice)
 
@@ -115,12 +187,14 @@ timed out, and an active one to `127.0.0.1` failed with `425 Can't build data co
   see address conflicts 🟡. The TAP side keeps interface-wide proxy ARP, since only the
   guest is behind it. On a host with a wired and a wireless interface in the guest's
   subnet, the host held exactly one proxy entry (the guest's, on the wired interface)
-  and `proxy_arp` read `0` on both LAN interfaces and `1` on the TAP ✅; guest traffic
-  end to end over the TAP in this form has not been run yet 🟡.
+  and `proxy_arp` read `0` on both LAN interfaces and `1` on the TAP ✅. Guest traffic
+  over the TAP in this form ran on 2026-12-07: another machine on the LAN pinged the guest,
+  and its neighbour table held the guest's address with the host's wired MAC, the same entry
+  as the host's own address ✅.
 - A **true L2 bridge** (`br0` enslaving the NIC + `tap0`, host IP moved onto `br0`)
   also works and is more "native", but it momentarily blips the host's connectivity
-  and risks the uplink for no functional gain here. The Amiberry/guest config is
-  identical either way (`a2065=tap0`); only the host plumbing differs. 🟡
+  and risks the uplink for no functional gain here. The guest then takes its address
+  by DHCP: see [the bridge](#bridge). 🟡
 
 ## Step 1 — Host side (proxy-ARP routed TAP)
 
@@ -132,8 +206,10 @@ sh tools/host-net/amix-lan-up.sh --dry-run     # prints the choice, changes noth
 sudo sh tools/host-net/amix-lan-up.sh
 ```
 
-With nothing set, it works out everything and says what it chose 🟡 (dry runs against
-stubbed `ip`, `arping` and `ping` only; not yet run on a live LAN):
+With nothing set, it works out everything and says what it chose ✅ (run as root on
+2026-12-07 on a Linux host on a wired home `/24`: the choice, a second run that kept it, and
+`amix-lan-down.sh`; the host had no `arping`, so the addresses were probed with `ping` only,
+and the `arping` path is checked against stubbed commands only 🟡):
 
 - **The LAN interface (`ETH`)** is the one the default route uses, and the **gateway** is that
   route's router. It stops with a message asking for `ETH=` when that interface is wireless,
@@ -145,8 +221,13 @@ stubbed `ip`, `arping` and `ping` only; not yet run on a live LAN):
   `/24` to `/30`, and otherwise stops and asks for the two addresses.
 - **It keeps the choice** in `/var/lib/amix-lan/addresses` and every later run, the
   [boot-time service](#persistence-survives-reboot) included, uses the same addresses, so the
-  guest's line never has to change. `amix-lan-down.sh` leaves that file in place; delete it
-  to choose again.
+  guest's line never has to change. `amix-lan-down.sh` removes everything else the script
+  set up and leaves only that file, on purpose ✅; delete it to choose again, or to leave the
+  host exactly as it was before the first run 🟡:
+  ```sh
+  sudo sh tools/host-net/amix-lan-down.sh
+  sudo rm /var/lib/amix-lan/addresses
+  ```
 - **It never takes over a tap it did not make.** The saved file names the tap; when a tap of
   that name already exists and the file does not name it (another emulator set-up made it,
   say), a real run stops and says so. Name another device with `TAP=<name>`. In the same way
@@ -159,7 +240,9 @@ stubbed `ip`, `arping` and `ping` only; not yet run on a live LAN):
 
 A device that is switched off does not answer a probe, so make sure your router's DHCP pool
 cannot hand out the two addresses: reserve them in the router, or keep its pool below them.
-The script says this too when it has chosen them.
+The script says this too, but only on the run that chooses them.
+A host without `arping` (Ubuntu installs none by default) probes with `ping` alone and says
+so, `(probed with ping)`; a device that ignores `ping` is then not seen either ✅.
 
 > **Choose your addresses yourself (the manual way).** Values you give win over the
 > automatic choice, and are kept the same way.
@@ -309,9 +392,16 @@ request from the guest never reaches your DHCP server 🟡 (follows from the rou
 With no lease and no address on the line, `ifup` leaves the interface down ✅. A DHCP set-up
 belongs to the [bridged way](#three-ways-to-network-an-emulated-amix).
 
+Run `ifup -n` before `ifup`: given a line it cannot read, `ifup aen0` takes the interface
+down (`aen0: off`) and still exits with 0 ✅.
+
 The A2065 still needs its Commodore MAC ([Step 2](#step-2-amiberry-config)), and the
 other names `ifup` knows (`zen0`, `xsf0`, `zzn0`) are in `interfaces(4)` ✅. This guest half
-has been read from amix-base, not yet run end to end over this routed TAP 🟡.
+ran on 2026-12-07 on amigaux 1.1.4, with the A2065 on the tap and the two lines exactly as
+the script printed them,
+and `ifup aen0` said what is described above: the router and DNS answered, `apkg update`
+worked, telnet, ssh and `scp -O` reached the guest from the host, and another machine on the
+LAN pinged it ✅. A TAP MTU of 1400 carried 4 MiB by `scp` each way; 1500 was not measured.
 
 ## Step 3 on stock Amix 2.1 only {#step-3-on-stock-amix-21-only}
 
@@ -491,7 +581,8 @@ empty lists; the next `netstat` rebuilds it ✅ ([quirk 104](../how-it-works/qui
 - **Host:** the `ip`/`sysctl`/`iptables` state is not persistent. Install the
   service so it's recreated at boot. Run `amix-lan-up.sh` by hand once first, so the
   addresses are chosen and saved: the service then reuses them, and the interface too,
-  from `/var/lib/amix-lan/addresses` 🟡 (dry runs only). Values set in a drop-in win
+  from `/var/lib/amix-lan/addresses` ✅ (a second run by hand; the service itself with a
+  saved file not run 🟡). Values set in a drop-in win
   over the saved ones. Set `TAP_OWNER` to the user who runs Amiberry: a service has no
   login user, so without it the TAP is created owned by root ✅.
   ```sh
@@ -546,7 +637,11 @@ Useful for automation / agents driving Amix without a visible window:
   documentation addresses refused, a tap it did not make refused, runs as root with stubs that
   saved the choice and reused it) 🟡; and one `--dry-run` without root on a Linux host on a
   wired home `/24`, which chose two addresses by `ping` and the router as gateway, and warned
-  about an existing tap that no saved file named ✅. Not run as root on a live LAN 🟡.
+  about an existing tap that no saved file named ✅. Run as root on 2026-12-07 on a Linux host
+  with Docker on a wired home `/24`, with no values: the interface, gateway and two addresses
+  (probed with `ping`; no `arping` on the host), one proxy entry, two `DOCKER-USER` rules, the
+  saved file; a second run that kept everything; `amix-lan-down.sh`, after which only the saved
+  file differed from the host as found ✅. The `arping` probe is checked against stubs only 🟡.
 - First-hand reproduction, 2026-06-02: Amiberry 8.1.6 (`a2065=tap0`, A2065 attached to a host TAP, MAC `00:80:10:00:00:38`), Amix 2.1 on `Amix.hdf` at `scsi6_a3000`; host = Linux on `192.0.2.0/24` with Docker. Verified host↔guest, gateway/DNS/internet, inbound telnet/ftp, and **reboot persistence** (aen0/route/DNS auto-up after `shutdown -i6`).
 - A test run on 2026-12-07: a fresh amigaux 1.1.4 install (68030) left at its defaults (`* dhcp`),
   under an Amiberry 8.4.2-based build (commit `9d0119a`), with `a2065=slirp`, with the X-Surf-100
@@ -555,7 +650,13 @@ Useful for automation / agents driving Amix without a visible window:
   through a forwarded port in active and passive mode from `127.0.0.1` and from the host's LAN
   address ✅; the ZZ9000 without network 🔴. Amiberry's source at that commit: `src/slirp/ctl.h`
   (the guest's `10.0.2.15`), `src/cfgfile.cpp` (the `slirp_redir` fields), `src/ethernet.cpp`
-  (`slirp_inbound`: ports 21–23 and 80) ✅.
+  (`slirp_inbound`: ports 21–23 and 80) ✅. Further runs the same day, same guest and build:
+  the ZZ9000 with `zz9000_net=slirp`; a `slirp_redir` line without the guest's address; ssh
+  and 4 MiB `scp -O` each way through `slirp_redir`, with a stock OpenSSH 10.2 client;
+  `slirp_inbound` as an ordinary user; the X-Surf-100 on a tap in a bridge inside a private
+  network namespace with dnsmasq for DHCP; and the routed TAP with the script's lines, from
+  the host and from another LAN machine ✅. The fragment-reassembly fault: the build's slirp
+  `ip_reass` fix, read in its source 🟡.
 - Amiberry 8.0.0 release + PRs [#1784](https://github.com/BlitterStudio/amiberry/pull/1784) (TAP backend, `a2065=tap0`/`a2065=br0`), [#1777](https://github.com/BlitterStudio/amiberry/pull/1777) (PCAP bridged rewrite), [#1774](https://github.com/BlitterStudio/amiberry/pull/1774) (config parse fix). Source: `src/cfgfile.cpp`, `src/ethernet.cpp`, `src/osdep/amiberry_uaenet.cpp`, `src/a2065.cpp`.
 - Amix boot path: `/etc/inittab` (`S2::sysinit:/etc/sysinit`), `/etc/sysinit` (`domainname \`cat /etc/domain\``), `/etc/init.d/inetinit`, `/etc/inet/network-config` (`ifconfig aen0 \`uname -n\` up -trailers`), `/etc/inet/rc.inet` — read directly off the running system.
 - DNS enable: `/etc/netconfig.DNS` (adds `/usr/lib/resolv.so`), `/usr/lib/libsockdns.so` — present on the install; the `domain`-append behaviour matches [amigaunix.com networking notes](https://www.amigaunix.com/doku.php/networking) and was confirmed via a `gethostbyname()` probe.
@@ -565,7 +666,8 @@ Useful for automation / agents driving Amix without a visible window:
   stubbed `ip`/`sysctl`/`iptables`, then run as the service on 2026-11-13 on a Linux host with
   Docker and a wired and a wireless interface in the guest's subnet, `ETH` pinned: clean start
   and restart (over an older version's rules), one proxy entry, `proxy_arp` `0`/`0`/`1`, the
-  `arping` check as written, and the root-owned TAP without `TAP_OWNER` ✅. Not run there: guest
-  traffic over the TAP, the `ETH` refusal, and `amix-lan-down.sh` with `ETH` unset 🟡.
+  `arping` check as written, and the root-owned TAP without `TAP_OWNER` ✅. Not run there: the
+  `ETH` refusal 🟡. Guest traffic over the TAP and `amix-lan-down.sh` with `ETH` unset ran on
+  2026-12-07 ✅.
 - The **`/etc/netstat_data` address cache** (first-party record, 2026-11-30) ✅/🔴 — the stale cache on a disk moved between load addresses (`0x07000000` → `0x08000000`, stock 2.1c and two other kernel builds, a real A4000 and an emulator) and its rebuild after `rm`; detail and citations in [quirk 104](../how-it-works/quirks.md#104-netstat-data-cache).
 - Research brief §11 (networking) and the conceptual [networking page](../how-it-works/networking.md).

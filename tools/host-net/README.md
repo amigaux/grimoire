@@ -113,8 +113,10 @@ sudo env GUEST_IP=192.0.2.38 ETH=<wired interface> sh amix-lan-up.sh
 #       bsdsocket_emu=false
 #    (plus the usual A3000 / KS 2.04 / 68030+MMU / scsi_a3000 Amix settings)
 
-# 3. The guest auto-configures aen0=$GUEST_IP at boot (see the guide for the
-#    one-time in-guest setup that makes that happen). Then from the host:
+# 3. In the guest, once: on amigaux 1.1 a line in /etc/inet/interfaces,
+#       aen0  static  <GUEST_IP>/24  gw <gateway>      (and: dns <name servers>)
+#    on stock 2.1 the file edits in the guide. aen0 then comes up at every boot.
+#    Then from the host:
 ping "$GUEST_IP"
 AMIX_HOST="$GUEST_IP" python3 amixsh.py 'ifconfig aen0' 'ping www.google.com'
 ```
@@ -159,5 +161,5 @@ and a wireless interface in one subnet)
 > plumbing ready so launching Amiberry "just works".
 
 See [the full guide](../../docs/getting-started/networking-on-the-lan.md) for the
-in-guest configuration (the `/etc/inet/hosts`, DNS, and `/etc/domain` steps) and
-the verification checklist.
+in-guest configuration (on amigaux 1.1 one line in `/etc/inet/interfaces`; on stock 2.1 the
+`/etc/inet/hosts`, DNS and `/etc/domain` steps) and the verification checklist.

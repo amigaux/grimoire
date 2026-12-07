@@ -129,5 +129,5 @@ add_rule() { iptables -C "$CHAIN" "$@" 2>/dev/null || iptables -I "$CHAIN" 1 "$@
 add_rule -i "$TAP" -o "$ETH" -j ACCEPT
 add_rule -i "$ETH" -o "$TAP" -j ACCEPT
 
-echo "[amix-lan] up. Now start Amiberry with a2065=$TAP (see README.md / amix_net.uae)."
-echo "[amix-lan] In the guest, aen0 auto-configures from /etc/inet/hosts at boot."
+echo "[amix-lan] up. Now start Amiberry with a2065=$TAP (see README.md and tools/amix-amiberry.uae)."
+echo "[amix-lan] In the guest: an aen0 static line in /etc/inet/interfaces (amigaux 1.1), or /etc/inet/hosts on stock 2.1."

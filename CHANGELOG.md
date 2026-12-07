@@ -2,6 +2,16 @@
 
 Started 2026-09-26.
 
+## 2026-12-07 — Networking an emulated Amix, tested on Amiberry 8.5.0 and 8.4.2 (fa716f9, f8a2c4e, 9d31937, dc89e58, ad45c44, 813e7a9, bfa3390)
+
+Putting Amix on your real LAN now gives three ways, run with amigaux 1.1.4 on Amiberry 8.5.0 and an 8.4.2-based build, after a machine config that runs 1.1.4 on both (also in tools/amix-amiberry.uae). Amiberry's user-mode network: a2065=slirp, the X-Surf-100 or the ZZ9000, nothing on the host, slirp_redir for telnet, ssh and FTP, scp needs -O, and oversize datagrams crash 8.5.0. A bridge with DHCP: a2065=tap0, the guest untouched, not the X-Surf-100 on 8.5.0. A routed TAP: the amigaux 1.1 guest half is one line in /etc/inet/interfaces, verified end to end. a2065=tap0 stands alone: an a2065_rom_options=mac= line on its own puts the card on slirp, so a chosen MAC is mac=…,tap0. The stock 2.1 recipe is kept.
+
+tools/host-net: amix-lan-up.sh runs with no values, choosing and saving two free LAN addresses and printing the .uae and guest lines, with --dry-run; it never takes over a tap it did not make, and amix-lan-down.sh removes only its own set-up.
+
+## 2026-12-07 — every boot empties /var/tmp as well as /tmp (13b9861)
+
+The stock RMTMPFILES removes and remakes both when the previous run level is S or 1, sparing mount points and keeping symbolic links. A new subsection of the boot process page; the kernel-build gotcha and the package walk-through's /var/tmp repository point to it.
+
 ## 2026-11-30 — Contributing packages: six pages made public (8643bcc, 97860c5, cd690b0)
 
 How amix builds a package, the walk-through from a tarball to a .pkg, sending a package, porting traps, the LLM guide and an AGENTS.md template. Checked against amix 2a4ea2ab: the maintainers of amix review and merge, the contributor is named as the package's maintainer, and install scripts (INSTALL_SCRIPTS) are covered. Front-page section and reading path added.

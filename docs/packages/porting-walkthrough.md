@@ -300,7 +300,8 @@ python3 -I userland/pkgtools/tools/repo/gen-catalog.py -o ../repo ../repo/pkgs
 ```
 
 Copy `catalog`, `catalog.md5` and `pkgs/` to the box in **binary** mode (FTP `put` is the reliable
-direction), for example to `/var/tmp/repo` ✅. Then, as root on the box, point a private apkg
+direction), for example to `/var/tmp/repo` ✅, which the next boot empties
+([every boot empties `/tmp` and `/var/tmp`](../how-it-works/boot-process.md#rmtmpfiles)). Then, as root on the box, point a private apkg
 configuration at it, so the system's own `/etc/apkg.conf` and catalog stay as they are 🟡:
 
 ```sh
@@ -354,3 +355,5 @@ When it passes, commit and send it: [sending a package](pull-request.md).
   2026-11-30 (`userland/packages/CONTRIBUTING.md` now gives the `pkgmeta index` command with its
   `-o`; the `grep` recipe is still 2.5.1a-10). The builds were not run again. ✅
 - Info-ZIP UnZip 6.0, `unzip60.tar.gz`, sha256 `036d9699…6708bd37`, fetched 2026-11-27. ✅
+- `/var/tmp` emptied at every boot: amix-system `988b0f8` `etc/init.d/RMTMPFILES`, read 2026-12-07 ✅
+  ([boot process](../how-it-works/boot-process.md#rmtmpfiles)).

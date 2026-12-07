@@ -223,6 +223,24 @@ framed chain or reframe tool: `kbootset` writes the boot slice and rolls it back
 
 The stock first-boot node-name/timezone dialog is gated by a single mode bit. `/etc/inittab` runs `/etc/sysinit` at sysinit, which runs `/usr/amiga/bin/system.setup` **iff that file is executable**; `system.setup` ends by `chmod -x`-ing *itself* — that exec bit is the stock once-only mechanism. So an unattended/automated install disarms the interactive dialog simply by `chmod -x /usr/amiga/bin/system.setup` (mode only — the package content, and therefore the package database, is untouched) and drops its own additive `/etc/rc2.d/S??` hook to bake identity. Proven across two cold boots: no dialog, identity applied exactly once ✅.
 
+### Every boot empties `/tmp` and `/var/tmp` ✅ {#rmtmpfiles}
+
+The stock `/etc/init.d/RMTMPFILES`, run early in run level 2 as `/etc/rc2.d/S05RMTMPFILES`,
+removes `/tmp` and then `/var/tmp` and makes each again, empty, mode `1777`, group and owner
+`sys` ✅. Nothing kept in either survives a boot: on a 1.1.2 install under emulation, a step
+counter a multi-boot test kept in `/var/tmp` was gone after every boot, and the same counter
+under `/home` advanced one step per boot ✅. Keep state that must outlive a reboot under `/home`,
+`/root` or a directory on its own filesystem.
+
+When it runs and what it spares, read from the script ✅:
+
+- it runs only when the previous run level (the last field of `who -r`) is `S` or `1`: at boot,
+  and on a later move from single-user to multi-user, but not on `init 2` from run level 3;
+- a directory that is a mount point, or has one below it, is left alone;
+- a directory that is a symbolic link keeps the link, and only its contents are removed;
+- `/var/tmp` is cleaned only when it or `/usr/bin` exists, so a `/usr` that failed to mount does
+  not leave a stray `/var/tmp`.
+
 ## Two disks: the boot priority picks the loader, the kernel picks the root {#boot-node-vs-root}
 
 With more than one bootable disk attached, **two different rules** decide what happens, and they
@@ -442,6 +460,10 @@ For the full byte offsets, the equivalent root/patch-disk findings, and how to r
 - The **2026-09-29 stock-kernel RAM-layout measurement** ✅ — on the emulated bench the same 64 MB A3000 motherboard bank boots a kernel that probes for the A3000 SCSI and stops the pinned stock kernel at `s5mountroot VOP_OPEN error 6` (no card 0), symbolised against the stock `autocon()` load-address guess (first-party record, 2026-09-29; [quirks §57](quirks.md#57-loader-placement-a3000-scsi)).
 - The **two boot2 lineages** (first-party record, 2026-07-15/16): single-variable boot2 splice, loader forensics (sha `5ab360b1…` vs `f287ff3a…`), bench + 5/5 metal validation 2026-07-15.
 - The **1.0 (r6) root selection** ✅ — [`amigaux/amix`](https://github.com/amigaux/amix) `media/docs/release-notes-amigaux-1.0.md` ("One kernel per driver family; any target disk at install", "Installing from CD, and onto a disk behind the A4092": the boot-disk hint, the `RTH1` console line, the built-in fallback, the root record, `/sbin/bcheckrc`); the metal roots `c3d0s1`, moved-disk `c2d0s1` and A4092 `c9d0s1` on one A4000 + Z3660 (first-party record, 2026-10-11) 🟡.
+- The **boot-time cleaning of `/tmp` and `/var/tmp`** ✅ — [`amigaux/amix-system`](https://github.com/amigaux/amix-system)
+  `988b0f8` `etc/init.d/RMTMPFILES` (`initpkg:init.d/RMTMPFILES 1.1.4.2`) and its copy
+  `etc/rc2.d/S05RMTMPFILES`, read 2026-12-07; the multi-boot result on a 1.1.2 install under
+  emulation (first-party record, 2026-12-06).
 - Research brief §3 (Boot process & disk layout) and §10 (boot.adf anatomy), `sources/research-brief.md`.
 - `amix_21_boot.adf` analysis via [`tools/inspect-adf.sh`](../boot-disks/anatomy-boot-adf.md): `DOS\0` OFS bootblock, failed `xdftool list` (`Invalid Root Block @880`), kernel decompression/checksum strings, NFS/RPC string table, `hat_vtokp_prot` HAT panic string, no clean ELF.
 - `amix_21_root.adf` install scripts (via `tools/inspect-adf.sh`): `BOOTSIZE=2`, `BOOTLEN=BOOTSIZE*2048`, `BREAKPT=120`, `BPART=/dev/dsk/c${SCSI}d0s${BOOTPART}`. The root-filesystem prompt is `[s5]` and empty input selects s5; `ANS="ufs"` appears only as a case branch reached when the user types `ufs` (corrected 2026-07-19 — previously recorded here as the default).

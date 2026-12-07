@@ -422,7 +422,8 @@ unchanged, your edit was not compiled in. ✅
 
 Two more SVR4-box gotchas that bite build scripts ✅:
 
-- **`/tmp` is wiped on reboot** — keep build scripts and saved checksums in `/root`, not `/tmp`.
+- **`/tmp` and `/var/tmp` are wiped on reboot** — keep build scripts and saved checksums in
+  `/root`, not `/tmp` or `/var/tmp` ([every boot empties both](../how-it-works/boot-process.md#rmtmpfiles)).
 - **SVR4 `grep` has no `\|` alternation** — use separate `grep` invocations instead of one
   alternation pattern. (This is in addition to the pre-POSIX `/bin/sh` limits noted above.)
 
@@ -829,3 +830,5 @@ is switched on in the configuration, not by changing kernel code ✅:
   their references in the stock 2.1c kernel (amix-system `kernels/2.1c/unix`, sha256 `80a1204f…`).
 - The compile and link of the debugger into a 2.1c kernel with GCC 1.40.5 (first-party record, 2026-11-12) ✅;
   not booted.
+- `/var/tmp` emptied at every boot as well as `/tmp`: amix-system `988b0f8` `etc/init.d/RMTMPFILES`,
+  read 2026-12-07 ✅ ([boot process](../how-it-works/boot-process.md#rmtmpfiles)).

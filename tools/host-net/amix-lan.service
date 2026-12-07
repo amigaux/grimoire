@@ -8,12 +8,15 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# Pin the LAN interface and the addresses in a drop-in (systemctl edit amix-lan.service):
+# Run amix-lan-up.sh by hand once before enabling the unit: it chooses the LAN
+# interface and the two addresses and saves them in /var/lib/amix-lan/addresses,
+# which every later run, this unit's included, reuses. Values in a drop-in
+# (systemctl edit amix-lan.service) win over the saved ones:
 #   [Service]
-#   Environment=ETH=<wired interface> TAP_OWNER=<user> GUEST_IP=<guest address> TAP_ANCHOR=<unused address>
-# Pin ETH: at boot the default route may not be on the wired interface yet. Unset,
-# amix-lan-up.sh takes the default-route interface and refuses to start (the unit
-# fails) when that is wireless or another interface shares the guest's subnet.
+#   Environment=TAP_OWNER=<user> [ETH=<interface> GUEST_IP=<address> TAP_ANCHOR=<address>]
+# With nothing saved and ETH unset, amix-lan-up.sh takes the default-route
+# interface and refuses to start (the unit fails) when that is wireless or
+# another interface shares its subnet.
 # Set TAP_OWNER to the user who runs Amiberry: a service has no login user, so
 # without it the TAP is created owned by root.
 ExecStart=/usr/local/sbin/amix-lan-up.sh

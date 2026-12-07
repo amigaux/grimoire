@@ -221,7 +221,7 @@ and when you start several, note which name each one took (Amiberry prints `IPC:
 instance <n>` when it falls back, unless its IPC logging is off).
 
 ## See also
-- [`tools/amix-amiberry.uae`](https://github.com/amigaux/grimoire/blob/master/tools/amix-amiberry.uae) — a complete, ready-to-edit working Amiberry config (A3000 / KS 2.04 / 68030+MMU / SCSI disk@6 + tape@4 / A2065).
+- [`tools/amix-amiberry.uae`](https://github.com/amigaux/grimoire/blob/master/tools/amix-amiberry.uae) — a complete, ready-to-edit Amiberry config for amigaux 1.1 (A3000 / KS 2.04 / 68030+MMU / SCSI disk@6 / A2065 on a tap), tested on Amiberry 8.5.0 and an 8.4.2-based build; its comments give the changes for stock 2.1 and the tape at ID 4.
 - [Install walkthrough](install-walkthrough.md) — the end-to-end tape install (works on Amiberry 8.x, WinUAE, and FS-UAE).
 - [Amix on WinUAE](emulation-winuae.md) / [Amix on FS-UAE](emulation-fs-uae.md) — the other UAE-family targets.
 - [Hardware & requirements](../how-it-works/hardware.md) — why the SCSI IDs are fixed, and the RAM envelope per kernel.

@@ -1,72 +1,50 @@
-; amix-amiberry.uae -- a working Amiberry config for Amiga UNIX (Amix) 2.1 on an A3000.
+; amix-amiberry.uae -- an Amiberry config for amigaux 1.1 on an emulated A3000.
 ;
-; Verified on Amiberry 8.1.6 (2026-06): boots an installed Amix to login, AND installs
-; Amix from the distribution tape -- the A3000 on-board SCSI emulates the hard disk at
-; SCSI ID 6 and the tape at SCSI ID 4, which is exactly what the Amix installer needs.
-; (Requires Amiberry >= 8.0; older 5.7.x/7.x builds lacked A3000 SCSI + tape support.)
+; Verified 2026-12-07 on Amiberry 8.5.0 (built from its tag) and on an 8.4.2-based build,
+; with the published amigaux 1.1.4 image: boots in 30-45 s, apkg update and apkg install
+; work on the first try, and the A2065 networks on a tap (routed or bridged) or on slirp.
+; The machine lines are exactly the tested ones; see
+; docs/getting-started/networking-on-the-lan.md#machine for what each one prevents.
 ;
 ; HOW TO USE
 ;   1. Drop this file in your Amiberry "Configurations" directory (or load it with -f).
 ;   2. Point the paths below at YOUR copies (or set them in the GUI):
 ;        kickstart_rom_file : an A3000 Kickstart 2.04 (r37.175) ROM
-;        hardfile2 / uaehf0 : your Amix RDB hard-disk image (or create a new hardfile)
-;        uaehf1 (tape)      : the Amix distribution tape image (only needed to install)
-;      Amix media is proprietary Commodore material -- obtain it yourself from
-;      https://www.amigaunix.com/doku.php/downloads (do not redistribute).
-;   3. INSTALL: also set floppy0 = amix_21_boot.adf, boot it, insert the root floppy when
-;      asked; the installer streams the distribution from the tape at SCSI ID 4.
-;      RUN an already-installed system: leave the floppies empty (boots from the HDF).
-;   4. NETWORKING: this config bridges the emulated A2065 to a host TAP (a2065=tap0) to
-;      make Amix a real host on your LAN -- see docs/getting-started/networking-on-the-lan.md
-;      and tools/host-net/. For simple outbound NAT instead, set:  a2065=slirp
+;        hardfile2          : the amigaux 1.1 disk image
+;   3. NETWORKING: a2065=tap0 below puts the emulated A2065 (Amix interface aen0) on a host
+;      TAP. For a real LAN host, run tools/host-net/amix-lan-up.sh first and put the two
+;      guest lines it prints in /etc/inet/interfaces; for a bridge with DHCP, put tap0 in
+;      the bridge and leave the guest's "* dhcp" line. For outbound only, with nothing set
+;      up on the host, replace a2065=tap0 with:  a2065=slirp
+;      See docs/getting-started/networking-on-the-lan.md.
 ;
-; Mandatory or Amix will not boot: MMU on, JIT off, "More compatible" off, cycle-exact OFF,
-; 68030 + FPU.
+; Stock Amix 2.1 instead (verified on Amiberry 8.1.6, 2026-06): its kernel takes at most
+; 16 MB of A3000 RAM (a3000mem_size=8 or 16), and installing it from the distribution tape
+; also needs the tape at SCSI ID 4:
+;   uaehf1=tape0,rw,:amix_21_tape.zip,0,0,0,512,0,,scsi4_a3000,SCSI1
+; with floppy0=amix_21_boot.adf. Amix media is proprietary Commodore material -- obtain it
+; yourself from https://www.amigaunix.com/doku.php/downloads (do not redistribute).
 
-use_gui=yes
-kickstart_rom_file=Kickstart v2.04 r37.175 (1991)(Commodore)(A3000).rom
-
-; --- CPU / MMU / FPU (mandatory) ---
-cpu_type=68020/68881
+; --- Machine: exactly as tested on both builds ---
+; Keep fpu_model after cpu_model (cpu_model clears the FPU); add no cpu_type= line.
 cpu_model=68030
 fpu_model=68882
 mmu_model=68030
 cpu_compatible=false
-cachesize=0
-; DO NOT REMOVE: omitting this selects the cycle-exact 68030 core (default_prefs() starts it
-; TRUE) and Amix dies at PID 1 with a user bus error. It also makes cpu_compatible=false stick.
+cpu_24bit_addressing=false
+cpu_speed=max
 cycle_exact=false
-
-; --- Chipset / A3000 ---
-chipset=ecs
+cachesize=0
 chipset_compatible=A3000
-ntsc=false
-fatgary=0
-ramsey=13
-z3_autoconfig=true
-
-; --- RAM (4-16 MB Fast; 16 MB is the hard ceiling) ---
 chipmem_size=4
-a3000mem_size=8
-fastmem_size=0
-
-; --- A3000 on-board SCSI: hard disk at ID 6, tape at ID 4 ---
+a3000mem_size=64
 scsi_a3000=true
-scsi_a3000_rom_file=:ENABLED
-hardfile2=rw,DH0:Amix.hdf,32,1,2,512,0,,scsi6_a3000
-uaehf0=hdf,rw,DH0:Amix.hdf,32,1,2,512,0,,scsi6_a3000
-uaehf1=tape0,rw,:amix_21_tape.zip,0,0,0,512,0,,scsi4_a3000,SCSI1
+kickstart_rom_file=Kickstart v2.04 r37.175 (1991)(Commodore)(A3000).rom
+hardfile2=rw,DH0:/path/to/amix-1.1.4-k30-4g.img,32,1,2,512,0,,scsi6_a3000
 
-; --- A2065 Ethernet (Amix interface aen0). Bridged to a host TAP for a real LAN host. ---
-; Host side: run tools/host-net/amix-lan-up.sh first. For NAT-only instead: a2065=slirp
-a2065_rom_file=:ENABLED
+; --- A2065 Ethernet (aen0) on a host TAP ---
+; No a2065_rom_options=mac=... line on its own: it puts the card on slirp without a word.
+; The card's MAC is 00:80:10 plus the tap's last three bytes. For a MAC of your own:
+;   a2065_rom_options=mac=00:80:10:00:00:38,tap0
 a2065=tap0
-a2065_rom_options=mac=00:80:10:00:00:38
-; ^ example MAC: keep the Commodore OUI 00:80:10, make the rest unique on your LAN
 bsdsocket_emu=false
-
-; --- Floppies: empty = boot the installed system from the HDF. ---
-; To install, set: floppy0=amix_21_boot.adf  (and attach the root/patch floppies when prompted).
-nr_floppies=0
-floppy0=
-floppy0type=-1

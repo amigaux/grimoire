@@ -23,12 +23,22 @@ guest's ARP for the gateway gets an answer; only the guest is behind it.
 Run as a service on a host with a wired and a wireless interface in the guest's subnet,
 Docker present and `ETH` pinned: the host holds exactly one proxy entry, the guest's
 address on the wired interface; `proxy_arp` reads `0` on both LAN interfaces and `1` on
-the TAP; and the ARP check below comes out as written ✅. Guest traffic end to end over
-the TAP in this form has not been run yet (no guest was booted on it) 🟡.
+the TAP; and the ARP check below comes out as written ✅. Guest traffic over the TAP in
+this form ran on 2026-12-07 with an amigaux 1.1.4 guest: from the host, and a ping from
+another LAN machine, whose neighbour table held the guest's address with the host's MAC ✅.
 
-`ETH` should be set. Without it, `amix-lan-up.sh` takes the default-route interface and
-stops, asking for `ETH=`, when that interface is wireless or another interface also has
-an address in the guest's subnet 🟡 (checked in a dry run only, not on a live host).
+With nothing set, `amix-lan-up.sh` works out the LAN interface (the default route's), the
+gateway and two free addresses of that subnet, from the top of the range down, skipping any
+that is the host's, the gateway, in the neighbour table, or answers `arping` (as root) or
+`ping`. It uses only a private subnet of `/24` to `/30`, stops and asks for `ETH=` when the
+default-route interface is wireless or another interface shares its subnet, saves the choice
+in `/var/lib/amix-lan/addresses` for every later run, and prints the `.uae` lines and the
+guest's `/etc/inet/interfaces` lines. `--dry-run` prints the choice and changes nothing ✅
+(run as root with no values on a wired home `/24`: the choice, a second run, the guest, and
+the down script; that host had no `arping`, so it probed with `ping` alone, and the `arping`
+path and the refusals are checked against stubs only 🟡). A tap that already exists is used
+only when the saved file names it: one that another program made stops a real run (set
+`TAP=<name>`).
 
 Why routed rather than a true L2 bridge:
 
@@ -40,33 +50,36 @@ Why routed rather than a true L2 bridge:
 - The guest still gets a genuine LAN IP, is pingable from other LAN hosts, and
   reaches the gateway / DNS / internet. (A true L2 bridge is also fine if you
   prefer it — `ip link add br0 type bridge`, enslave the NIC + `tap0`, move the
-  host IP onto `br0`, and set `a2065=tap0`. Same Amiberry/guest config.)
+  host IP onto `br0`, and set `a2065=tap0`; the guest then keeps its `* dhcp` line.)
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `amix-lan-up.sh`   | Idempotent host setup: TAP, proxy ARP for the guest's address, ip_forward, `/32` route, forward rules (Docker-aware). |
-| `amix-lan-down.sh` | Full teardown; clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left (dry run only 🟡). |
+| `amix-lan-up.sh`   | Idempotent host setup: chooses or reuses the interface and addresses, then TAP, proxy ARP for the guest's address, ip_forward, `/32` route, forward rules (Docker-aware); prints the guest's lines. `--dry-run` changes nothing. |
+| `amix-lan-down.sh` | Full teardown of the set-up the saved file names (another program's tap is never touched); clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left ✅. Keeps the saved file on purpose; `sudo rm /var/lib/amix-lan/addresses` after it leaves the host as it was. An earlier version's set-up, with no saved file: `sudo env GUEST_IP=<address> sh amix-lan-down.sh`. |
 | `amix-lan.service` | systemd unit so the host side comes up at boot (after `docker.service`). |
 | `amixsh.py`        | Run shell commands on Amix over telnet, scripted (no PTY). Good for automation / agents. [Limits and exit status](#amixshpy-limits-and-exit-status) below. |
 | `test-amixsh.py`   | Tests for `amixsh.py`'s exit status against a fake login and shell. Needs no Amix box, and so tests the script's logic, not a real tty. |
 | `amixput.py`       | Upload a file to Amix via FTP (PASV, root). |
 
-**Set your own addresses.** The built-in defaults are RFC 5737 documentation addresses
-(`192.0.2.0/24`), which will not work on a real LAN. Everything comes from the environment:
+**Addresses.** Left unset, they are chosen as above and saved; values given in the
+environment win and are saved instead. RFC 5737 documentation addresses (`192.0.2.0/24`, as
+in the examples here) never work on a real LAN, and a real run refuses them:
 
 | Variable | Used by | Meaning (example default) |
 |---|---|---|
-| `GUEST_IP` | `amix-lan-up.sh`, `amix-lan-down.sh` | the Amix guest's address on your LAN (`192.0.2.38`) |
-| `TAP_ANCHOR` | `amix-lan-up.sh` | a host-side `/32` on the TAP, any address unused on your LAN (`192.0.2.17`) |
-| `ETH` | `amix-lan-up.sh`, `amix-lan-down.sh` | the wired LAN interface; set it (unset: the default-route interface, refused when unsafe, see above) |
+| `GUEST_IP` | `amix-lan-up.sh`, `amix-lan-down.sh` | the Amix guest's address on your LAN (unset: saved, else chosen) |
+| `TAP_ANCHOR` | `amix-lan-up.sh` | a host-side `/32` on the TAP, any address unused on your LAN (unset: saved, else chosen) |
+| `ETH` | `amix-lan-up.sh`, `amix-lan-down.sh` | the LAN interface (unset: saved, else the default-route interface, refused when unsafe, see above) |
+| `STATE` | `amix-lan-up.sh`, `amix-lan-down.sh` | the file the choice is saved in (`/var/lib/amix-lan/addresses`) |
 | `TAP`, `TAP_OWNER` | `amix-lan-up.sh` (`TAP` also `amix-lan-down.sh`) | TAP name (`tap0`), TAP owner (the invoking user) |
 | `TAP_MTU` | `amix-lan-up.sh` | the TAP's MTU (`1400`); the script's comment says what that rests on and what is unmeasured |
 | `AMIX_HOST`, `AMIX_PORT`, `AMIX_USER`, `AMIX_PASS` | `amixsh.py`, `amixput.py`, `amixsync.py` | the guest to talk to (`192.0.2.38`), FTP port, login (`root` / a placeholder password) |
 | `AMIX_TIMEOUT` | `amixsh.py` | seconds to wait for each command (`60`) |
 
-For example: `GUEST_IP=192.0.2.50 TAP_ANCHOR=192.0.2.250 ETH=eth0 sudo -E sh amix-lan-up.sh`,
+For example, with your own addresses in place of these:
+`sudo env GUEST_IP=192.0.2.50 TAP_ANCHOR=192.0.2.250 ETH=eth0 sh amix-lan-up.sh`,
 then `AMIX_HOST=192.0.2.50 python3 amixsh.py 'uname -a'`.
 
 ## `amixsh.py`: limits and exit status
@@ -104,17 +117,23 @@ then `AMIX_HOST=192.0.2.50 python3 amixsh.py 'uname -a'`.
 ## Quick start
 
 ```sh
-# 1. Host side (once per boot, or install the service below):
-sudo env GUEST_IP=192.0.2.38 ETH=<wired interface> sh amix-lan-up.sh
+# 1. Host side (once per boot, or install the service below). See the choice first:
+sh amix-lan-up.sh --dry-run
+sudo sh amix-lan-up.sh
+#    It prints the lines for steps 2 and 3 with your addresses filled in.
 
-# 2. Start Amiberry with the A2065 on the TAP. In your .uae config:
+# 2. Start Amiberry with the A2065 on the TAP. In your .uae config, the printed lines:
 #       a2065=tap0
-#       a2065_rom_options=mac=00:80:10:00:00:38     # MUST be Commodore OUI 00:80:10; unique on your LAN
 #       bsdsocket_emu=false
-#    (plus the usual A3000 / KS 2.04 / 68030+MMU / scsi_a3000 Amix settings)
+#    (no a2065_rom_options=mac=... line on its own: it silently puts the card on slirp;
+#    for a MAC of your own: a2065_rom_options=mac=00:80:10:xx:xx:xx,tap0),
+#    plus the machine config in the guide (tools/amix-amiberry.uae has it all)
 
-# 3. The guest auto-configures aen0=$GUEST_IP at boot (see the guide for the
-#    one-time in-guest setup that makes that happen). Then from the host:
+# 3. In the guest, once: on amigaux 1.1 the two printed lines in /etc/inet/interfaces,
+#       aen0  static  <GUEST_IP>/<bits>  gw <gateway>
+#       dns   <name server>
+#    on stock 2.1 the file edits in the guide. aen0 then comes up at every boot.
+#    Then from the host:
 ping "$GUEST_IP"
 AMIX_HOST="$GUEST_IP" python3 amixsh.py 'ifconfig aen0' 'ping www.google.com'
 ```
@@ -125,9 +144,10 @@ AMIX_HOST="$GUEST_IP" python3 amixsh.py 'ifconfig aen0' 'ping www.google.com'
 sudo cp amix-lan-up.sh amix-lan-down.sh /usr/local/sbin/
 sudo chmod 755 /usr/local/sbin/amix-lan-up.sh /usr/local/sbin/amix-lan-down.sh
 sudo cp amix-lan.service /etc/systemd/system/
-# pin the wired interface, the TAP's owner and your addresses in a drop-in:
+# run amix-lan-up.sh by hand once first: the unit reuses the saved choice.
+# The TAP's owner goes in a drop-in (ETH, GUEST_IP, TAP_ANCHOR there would win):
 sudo mkdir -p /etc/systemd/system/amix-lan.service.d
-printf '[Service]\nEnvironment=ETH=<wired interface> TAP_OWNER=<user> GUEST_IP=192.0.2.38 TAP_ANCHOR=192.0.2.17\n' |
+printf '[Service]\nEnvironment=TAP_OWNER=<user>\n' |
     sudo tee /etc/systemd/system/amix-lan.service.d/local.conf
 sudo systemctl daemon-reload
 sudo systemctl enable --now amix-lan.service
@@ -137,7 +157,8 @@ Set `TAP_OWNER` to the user who runs Amiberry: started from systemd there is no 
 user, so without it the TAP is created owned by root ✅. The unit starts and restarts
 cleanly with these scripts, including a restart over the rules an older version left ✅.
 
-Undo: `sudo systemctl disable --now amix-lan.service` (it runs `amix-lan-down.sh`).
+Undo: `sudo systemctl disable --now amix-lan.service` (it runs `amix-lan-down.sh`), then
+`sudo rm /var/lib/amix-lan/addresses` if the addresses should be chosen afresh.
 
 ## Check the ARP answers
 
@@ -159,5 +180,5 @@ and a wireless interface in one subnet)
 > plumbing ready so launching Amiberry "just works".
 
 See [the full guide](../../docs/getting-started/networking-on-the-lan.md) for the
-in-guest configuration (the `/etc/inet/hosts`, DNS, and `/etc/domain` steps) and
-the verification checklist.
+in-guest configuration (on amigaux 1.1 one line in `/etc/inet/interfaces`; on stock 2.1 the
+`/etc/inet/hosts`, DNS and `/etc/domain` steps) and the verification checklist.

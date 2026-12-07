@@ -180,11 +180,9 @@ say "guest $GUEST_IP ($FROM_G), tap anchor $TAP_ANCHOR ($FROM_A), LAN $ETH${ETH_
 
 # What goes into Amiberry's .uae and the guest's /etc/inet/interfaces (interfaces(4)).
 guest_lines() {
-    mac=$(echo "$GUEST_IP" | awk -F. '{ printf "00:80:10:00:%02x:%02x", $3, $4 }')
     echo
-    echo "In Amiberry's .uae file (the MAC must keep the Commodore prefix 00:80:10):"
+    echo "In Amiberry's .uae file (no a2065_rom_options=mac=... line on its own: it puts the card on slirp):"
     echo "    a2065=$TAP"
-    echo "    a2065_rom_options=mac=$mac"
     echo "    bsdsocket_emu=false"
     echo "In the guest's /etc/inet/interfaces (amigaux 1.1), as root:"
     echo "    aen0  static  $GUEST_IP/${BITS:-24}  gw ${GW:-<your router>}"

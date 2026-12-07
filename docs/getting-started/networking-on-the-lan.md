@@ -1,20 +1,28 @@
 ---
 title: Putting Amix on your real LAN (Amiberry)
-summary: How to make an Amiberry-emulated Amix a real host on your physical LAN — static IP, gateway, DNS and internet, surviving reboot — with the A2065 on a routed TAP plus proxy ARP for the guest's address only; on amigaux 1.1 the guest needs one line in /etc/inet/interfaces, and the stock 2.1 file edits are kept for systems without amix-base. Starts with the easiest way, Amiberry's user-mode network (slirp: one .uae line, no host set-up, the guest's default `* dhcp` works, outbound only), then a bridge with DHCP on an emulated X-Surf-100 (guest untouched; run in a private network namespace).
+summary: Three ways to network an Amiberry-emulated Amix, tested with amigaux 1.1.4 on Amiberry 8.5.0 and an 8.4.2-based build — Amiberry's user-mode network (slirp; one .uae line, nothing on the host, the guest's default `* dhcp`, outbound only); a bridge with DHCP (`a2065=tap0`, guest untouched); and a real LAN host with its own static address on a routed TAP plus proxy ARP, set up by a host script that chooses the addresses and prints the lines to copy. Includes a machine config that runs 1.1.4 on both builds, and the stock 2.1 file edits for systems without amix-base.
 status: draft
 ---
 
 # Putting Amix on your real LAN (Amiberry)
 
-This recipe turns an emulated Amix into a **real, reachable host on your physical LAN** — with a static IP, a working default gateway, **DNS name resolution and internet access**, reachable inbound (telnet/ftp/rlogin), and **coming up automatically at boot**. The whole recipe was first verified end to end in 2026-06 on Amiberry **8.1.6**, Amix **2.1 / SVR4.0** and a Linux host ✅.
+This page connects an emulated Amix to your network, from the simplest way (outbound only,
+nothing to set up) to a **real, reachable host on your physical LAN** — with a static IP, a
+working default gateway, **DNS name resolution and internet access**, reachable inbound
+(telnet/ssh/ftp), and **coming up automatically at boot**. Every way below was run on
+2026-12-07 with the published amigaux 1.1.4 image on a Linux host, under Amiberry **8.5.0** (the
+newest release, built from its tag) and under an Amiberry **8.4.2**-based build, unless a
+section says otherwise ✅. The routed TAP was first verified end to end in 2026-06 on Amiberry
+**8.1.6** with stock Amix **2.1 / SVR4.0** ✅.
 
-On **amigaux 1.1** the guest half is one line in `/etc/inet/interfaces` (plus a `dns` line):
+For the routed TAP on **amigaux 1.1**, the guest half is one line in `/etc/inet/interfaces`
+(plus a `dns` line):
 amix-base's `ifup` sets the address, the default route and DNS from it at every boot
 ([Step 3](#step-3-inside-amix-amigaux-11)) ✅. The hand edits a stock 2.1 system needs
 (`/etc/inet/hosts`, `rc.inet`, the DNS library swap, `S69inet`) are kept below under
 [Step 3 on stock Amix 2.1 only](#step-3-on-stock-amix-21-only).
 
-The result, with the **example values** used throughout. They are documentation addresses (RFC 5737, `192.0.2.0/24`): substitute your own LAN's free address, gateway and DNS servers everywhere they appear below.
+For the routed TAP, the result, with the **example values** used throughout. They are documentation addresses (RFC 5737, `192.0.2.0/24`): substitute your own LAN's free address, gateway and DNS servers everywhere they appear below.
 
 | | |
 |---|---|
@@ -35,9 +43,51 @@ It builds on the conceptual [networking page](../how-it-works/networking.md) (th
 
 | Way | When to choose it | Status |
 |---|---|---|
-| **[Amiberry's user-mode network](#slirp)** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with nothing set up on the host and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | ✅ (2026-12-07, amigaux 1.1.4) |
-| **[A bridge, with DHCP, on an emulated X-Surf-100](#bridge)** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server, with nothing typed in the guest | ✅ guest half, in a private network namespace (2026-12-07, amigaux 1.1.4); 🟡 on a real host bridge |
-| **A routed TAP with proxy ARP** ([Step 1](#step-1-host-side-proxy-arp-routed-tap) onwards) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1; 2026-12-07, amigaux 1.1.4) |
+| **[Amiberry's user-mode network](#slirp)** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with nothing set up on the host and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | ✅ (both builds) |
+| **[A bridge, with DHCP](#bridge)** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server, with nothing typed in the guest | ✅ guest half (both builds, in a private network namespace); 🟡 on a real host bridge |
+| **A routed TAP with proxy ARP** ([Step 1](#step-1-host-side-proxy-arp-routed-tap) onwards) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (both builds, on a wired home LAN; 2026-06, stock 2.1) |
+
+## First: a machine config that runs amigaux 1.1 {#machine}
+
+All three ways start from a machine that boots. These lines ran the published amigaux 1.1.4
+image on both builds, booting in 30 to 45 seconds, with `apkg update` and `apkg install` working
+on the first try ✅. Put them in your `.uae` file, with your own Kickstart and disk image paths:
+
+```ini
+cpu_model=68030
+fpu_model=68882
+mmu_model=68030
+cpu_compatible=false
+cpu_24bit_addressing=false
+cpu_speed=max
+cycle_exact=false
+cachesize=0
+chipset_compatible=A3000
+chipmem_size=4
+a3000mem_size=64
+scsi_a3000=true
+kickstart_rom_file=Kickstart v2.04 r37.175 (1991)(Commodore)(A3000).rom
+hardfile2=rw,DH0:/path/to/amix-1.1.4-k30-4g.img,32,1,2,512,0,,scsi6_a3000
+```
+
+What each of the less obvious lines prevents, on both builds ✅:
+
+- **`cpu_24bit_addressing=false`**: without it the CPU keeps 24-bit addressing, and the screen
+  stays grey.
+- **`a3000mem_size=64`**: with no fast RAM the boot stops at `amix-boot: L4 no memory`. 64 MB
+  needs the 1.1 kernel; a stock 2.1 kernel takes at most 16 MB
+  ([Amix on Amiberry](emulation-amiberry.md#minimum-machine-config)).
+- **`chipmem_size=4`**: with 512 KB of chip RAM the console reports
+  `bitmap allocation failed at plane 0`.
+- **`cycle_exact=false`**: with cycle-exact timing the first `apkg update` after each boot fails
+  with `catalog md5 mismatch` and leaves no catalog, so `apkg install` then says to run
+  `apkg update` first; the second update works. Why is not known.
+- **`cpu_speed=max`**: the boot and transfers are faster; on its own it does not cure the
+  `apkg` failure above.
+- **Keep `fpu_model` after `cpu_model`**: the `cpu_model` line clears the FPU. **Do not add a
+  `cpu_type=` line** after `cpu_model`: it resets the model, and the machine did not boot.
+
+The network lines for each way follow.
 
 ## The easiest way: Amiberry's user-mode network (slirp) {#slirp}
 
@@ -46,13 +96,13 @@ Amiberry can carry the guest's traffic itself, through its built-in user-mode ne
 change at all: the `* dhcp` line a fresh install writes in `/etc/inet/interfaces` takes its
 address from Amiberry ✅.
 
-**In the `.uae` file**, one line for an A2065:
+**In the `.uae` file**, added to the [machine config](#machine), one line for an A2065 ✅:
 
 ```
 a2065=slirp
 ```
 
-or, for an X-Surf-100 (Zorro II), two:
+or, for an X-Surf-100 (Zorro II), two ✅:
 
 ```
 xsurf100z2_rom_file=:ENABLED
@@ -67,8 +117,9 @@ gfxcard_size=128
 zz9000_net=slirp
 ```
 
-Leave out `zz9000_net=slirp` and the Amiberry build tested leaves the ZZ9000's ethernet
-disconnected: its driver loads and asks for a lease, but `zzn0` never comes up ✅.
+Keep `zz9000_net=slirp`: Amiberry 8.5.0 puts the ZZ9000 on slirp without it, but the
+8.4.2-based build leaves the card's ethernet disconnected, so its driver loads and asks for a
+lease and `zzn0` never comes up ✅.
 
 **In the guest**, nothing. At boot `ifup` takes a DHCP lease from Amiberry and sets ✅:
 
@@ -80,8 +131,7 @@ disconnected: its driver loads and asks for a lease, but `zzn0` never comes up �
 
 With that, `ping pkg.amigaux.org`, `apkg update` and `apkg install` work ✅. If you have
 changed the `interfaces` file to a static line for your LAN, put `* dhcp` back for this way.
-The guest answers on the network about 30 seconds after the emulator starts (46 seconds with
-the ZZ9000) ✅. A first boot left at its defaults names the machine `amix-ffff`, since
+The guest answers on the network 30 to 47 seconds after the emulator starts ✅. A first boot left at its defaults names the machine `amix-ffff`, since
 Amiberry's DHCP gives no host name, and it keeps that name until a line of the `interfaces`
 file gives one with `name` ✅.
 
@@ -91,13 +141,14 @@ file gives one with `name` ✅.
   the host and other machines reach the guest only through ports you forward (below) ✅.
 - **One network card per emulator** on this way: a second card on slirp is refused with
   `SLIRP is already in use by another network card` ✅.
-- **No IP datagrams larger than the MTU.** A guest datagram that slirp must reassemble from
-  fragments (NFS over UDP with 8 KiB transfers, or `ping` with a large packet size) can crash
-  Amiberry: a fault in slirp's fragment reassembly that GCC 15 at `-O2` brings out 🟡 (from
-  source and the original NFS case; the build tested carries a fix, and whether a released
-  Amiberry binary is affected depends on its compiler, not checked). TCP (telnet, FTP, ssh,
-  `apkg`) and DNS do not fragment, and nothing a stock install does by default sends such
-  datagrams 🟡; 4 MiB copied each way by `scp` and the `apkg` runs crossed slirp without it ✅.
+- **No IP datagrams larger than the MTU.** On Amiberry 8.5.0, built from its tag with GCC 15.2
+  at `-O3`, the guest's `ping -s 10.0.2.2 4000` (a datagram sent in three fragments) killed the
+  emulator with a segmentation fault; 1400 and 2000 bytes did not ✅. The 8.4.2-based build,
+  which carries a fix to slirp's fragment reassembly, survived 4000 bytes ✅. So avoid UDP and
+  ICMP datagrams over about 1500 bytes through slirp, such as NFS over UDP with 8 KiB
+  transfers. Ordinary traffic did not fragment: DNS, `apkg`, telnet, ssh, and 4 MiB copied each
+  way by `scp` crossed slirp on both builds ✅. Release packages built with another compiler or
+  other flags may differ; not checked.
 
 **Reaching the guest from the host: forwarded ports.** Each `slirp_redir` line in the `.uae`
 file forwards one port of the host to one port of the guest, as
@@ -131,26 +182,32 @@ scp -O -P 2222 file root@127.0.0.1:/tmp/  # -O: see below
   off ✅. A passive transfer timed out, and an active one to `127.0.0.1` failed with
   `425 Can't build data connection` ✅.
 
-## A bridge, with DHCP, on an emulated X-Surf-100 {#bridge}
+## A bridge, with DHCP {#bridge}
 
 The guest becomes one more machine on your wired LAN and takes its address, router and name
 servers from your DHCP server, as a fresh amigaux 1.1 install's `* dhcp` line asks; nothing is
 typed in the guest. The host puts its wired interface and a tap into one bridge.
 
-**How far this has been run:** the guest half in full (a lease within 30 seconds, the router
-and name server from DHCP, `apkg update` and `apkg install`) ✅, on a bridge and tap built the
-same way inside a private network namespace on the host, with a DHCP server (dnsmasq) on the
-bridge standing in for your router. A bridge holding a real host's wired interface has not
-been run 🟡.
+**How far this has been run:** the guest half in full on both builds (a lease, the router and
+name server from DHCP, `apkg update` and `apkg install`) ✅, on a bridge and tap built the same
+way inside a private network namespace on the host, with a DHCP server (dnsmasq) on the bridge
+standing in for your router. A bridge holding a real host's wired interface has not been
+run 🟡.
 
-**In the `.uae` file**, on the Amiberry build tested ✅:
+**In the `.uae` file**, added to the [machine config](#machine), the A2065 on the tap ✅:
 
 ```
-xsurf100z2_rom_file=:ENABLED
-xsurf100z2_rom_options=mac=02:00:00:00:00:50,tap0
+a2065=tap0
 ```
 
-Give each emulated machine its own MAC address.
+The card's MAC address is then `00:80:10` followed by the tap's last three bytes, and stays
+the same from boot to boot ✅; see [Step 2](#step-2-amiberry-config) for choosing one yourself.
+
+**Not the X-Surf-100 on Amiberry 8.5.0.** On a bridged tap its DHCP requests go out and the
+server's offers reach the tap, but the guest never takes the offer ✅: 8.5.0's NE2000-family
+boards do not read what arrives on a tap 🟡 (from source; the 8.4.2-based build carries a fix,
+and there the X-Surf-100 got its lease within 30 seconds ✅). The X-Surf-100 works on
+[slirp](#slirp) on both builds.
 
 **On the host**, as root, once per start of the host 🟡 (the commands of the namespace run,
 not run on a real host's interface):
@@ -194,22 +251,29 @@ usual way; use the [user-mode network](#slirp) or the routed TAP there 🟡.
 - A **true L2 bridge** (`br0` enslaving the NIC + `tap0`, host IP moved onto `br0`)
   also works and is more "native", but it momentarily blips the host's connectivity
   and risks the uplink for no functional gain here. The guest then takes its address
-  by DHCP: see [the bridge](#bridge). 🟡
+  by DHCP: see [the bridge](#bridge).
 
 ## Step 1 — Host side (proxy-ARP routed TAP)
 
-On an ordinary home LAN, run the helper with no values. First see what it would choose,
-then run it:
+On an ordinary home LAN, run the helper with no values, from a copy of the
+[grimoire repository](https://github.com/amigaux/grimoire):
+
+```sh
+git clone https://github.com/amigaux/grimoire.git && cd grimoire
+```
+
+First see what it would choose (this needs no root), then run it:
 
 ```sh
 sh tools/host-net/amix-lan-up.sh --dry-run     # prints the choice, changes nothing
 sudo sh tools/host-net/amix-lan-up.sh
 ```
 
-With nothing set, it works out everything and says what it chose ✅ (run as root on
-2026-12-07 on a Linux host on a wired home `/24`: the choice, a second run that kept it, and
-`amix-lan-down.sh`; the host had no `arping`, so the addresses were probed with `ping` only,
-and the `arping` path is checked against stubbed commands only 🟡):
+With nothing set, it works out everything and says what it chose ✅ (run as root twice on
+2026-12-07 on a Linux host on a wired home `/24`, once for each Amiberry build: the same choice
+each time, a second run that kept it, and `amix-lan-down.sh`; the host had no `arping`, so
+the addresses were probed with `ping` only, and the `arping` path is checked against stubbed
+commands only 🟡):
 
 - **The LAN interface (`ETH`)** is the one the default route uses, and the **gateway** is that
   route's router. It stops with a message asking for `ETH=` when that interface is wireless,
@@ -223,7 +287,7 @@ and the `arping` path is checked against stubbed commands only 🟡):
   [boot-time service](#persistence-survives-reboot) included, uses the same addresses, so the
   guest's line never has to change. `amix-lan-down.sh` removes everything else the script
   set up and leaves only that file, on purpose ✅; delete it to choose again, or to leave the
-  host exactly as it was before the first run 🟡:
+  host exactly as it was before the first run ✅:
   ```sh
   sudo sh tools/host-net/amix-lan-down.sh
   sudo rm /var/lib/amix-lan/addresses
@@ -233,10 +297,10 @@ and the `arping` path is checked against stubbed commands only 🟡):
   say), a real run stops and says so. Name another device with `TAP=<name>`. In the same way
   `amix-lan-down.sh` removes only the set-up the file names; an earlier version's set-up, with
   no saved file, is removed with `sudo env GUEST_IP=<its address> sh amix-lan-down.sh`.
-- **At the end it prints what to copy**: the three `.uae` lines for
-  [Step 2](#step-2-amiberry-config), with a Commodore MAC made from the guest's address, and the
-  guest's two lines for [Step 3](#step-3-inside-amix-amigaux-11), an `aen0 static` line with the
-  chosen address, prefix and gateway and a `dns` line naming the router.
+- **At the end it prints what to copy**: the two `.uae` lines for
+  [Step 2](#step-2-amiberry-config), and the guest's two lines for
+  [Step 3](#step-3-inside-amix-amigaux-11), an `aen0 static` line with the chosen address,
+  prefix and gateway and a `dns` line naming the router.
 
 A device that is switched off does not answer a probe, so make sure your router's DHCP pool
 cannot hand out the two addresses: reserve them in the router, or keep its pool below them.
@@ -310,40 +374,33 @@ sets another, and the comment in `amix-lan-up.sh` says what the value rests on �
 
 ## Step 2 — Amiberry config
 
-In your machine's `.uae` (a complete working example is committed at
-[`tools/amix-amiberry.uae`](https://github.com/amigaux/grimoire/blob/master/tools/amix-amiberry.uae)), the networking lines are:
+Add the two lines the script printed to the [machine config](#machine) in your `.uae`
+file (a complete example is committed at
+[`tools/amix-amiberry.uae`](https://github.com/amigaux/grimoire/blob/master/tools/amix-amiberry.uae)) ✅:
 
 ```ini
 a2065=tap0
-a2065_rom_options=mac=00:80:10:00:00:38
 bsdsocket_emu=false
 ```
 
-plus the standard, **mandatory** Amix machine settings (see
-[Amiberry status](emulation-amiberry.md) and [hardware](../how-it-works/hardware.md)):
-
-```ini
-cpu_model=68030
-fpu_model=68882
-mmu_model=68030          ; MMU ON  — required or Amix won't boot
-cpu_compatible=false     ; "More compatible" OFF
-cachesize=0              ; JIT OFF
-chipset_compatible=A3000
-scsi_a3000=true
-kickstart_rom_file=Kickstart v2.04 r37.175 (1991)(Commodore)(A3000).rom
-hardfile2=rw,DH0:/path/to/Amix.hdf,32,1,2,512,0,,scsi6_a3000
-```
-
-> **Gotcha — the MAC must be a Commodore OUI (`00:80:10:xx:xx:xx`).** The Amix
-> `aen0`/LANCE path expects it; an arbitrary MAC misbehaves. The host-side TAP keeps
-> its own random MAC (correct — the bridge/host learns the Amiga MAC from frames). ✅
-> This OUI requirement is specific to the emulated **A2065/LANCE `aen0`** path; other
-> interfaces such as the Z3660 GEM `zen0` use their own MAC (e.g. `00:80:51:…`) — see
-> [the Z3660 ethernet driver](../drivers/z3660-ethernet-driver.md). ✅
+> **Gotcha — no `a2065_rom_options=mac=…` line on its own.** Amiberry takes the card's network
+> from that line too: with only a MAC in it, the card goes to slirp without a word, `tap0`
+> stays `NO-CARRIER`, and the guest comes up at `10.0.2.15` behind the host instead of on your
+> LAN ✅ (both builds). `a2065=tap0` alone gives the card the MAC `00:80:10` followed by the
+> tap's last three bytes, the same from boot to boot ✅, and the routed TAP works with whatever
+> MAC the guest has, since the host answers ARP for it ✅. To choose the MAC yourself, name the
+> tap in the same line, keeping the Commodore prefix `00:80:10` ✅ (both builds):
 >
-> Launching headless is possible (`Xvfb` + a controlling TTY + `xdotool`); see
-> [Headless operation](#headless-operation-optional). Otherwise just launch Amiberry
-> normally and use its window.
+> ```ini
+> a2065=tap0
+> a2065_rom_options=mac=00:80:10:00:00:38,tap0
+> ```
+>
+> On the host tested, the tap had the same MAC each time it was made, so the guest's MAC did
+> not change either; whether a tap keeps its MAC when it is made anew depends on the host 🟡.
+
+Then start Amiberry with that `.uae` file and use its window. Launching headless is possible
+(`Xvfb` + a controlling TTY + `xdotool`); see [Headless operation](#headless-operation-optional).
 
 ## Step 3 — Inside Amix: amigaux 1.1 {#step-3-inside-amix-amigaux-11}
 
@@ -390,18 +447,17 @@ number by `ifup -n` and in the boot log, `/var/adm/rclog/ifup` ✅.
 host routes only the guest's one address to the TAP and forwards no broadcasts, so a DHCP
 request from the guest never reaches your DHCP server 🟡 (follows from the routing; not run).
 With no lease and no address on the line, `ifup` leaves the interface down ✅. A DHCP set-up
-belongs to the [bridged way](#three-ways-to-network-an-emulated-amix).
+belongs to the [bridged way](#bridge).
 
 Run `ifup -n` before `ifup`: given a line it cannot read, `ifup aen0` takes the interface
 down (`aen0: off`) and still exits with 0 ✅.
 
-The A2065 still needs its Commodore MAC ([Step 2](#step-2-amiberry-config)), and the
-other names `ifup` knows (`zen0`, `xsf0`, `zzn0`) are in `interfaces(4)` ✅. This guest half
-ran on 2026-12-07 on amigaux 1.1.4, with the A2065 on the tap and the two lines exactly as
-the script printed them,
-and `ifup aen0` said what is described above: the router and DNS answered, `apkg update`
-worked, telnet, ssh and `scp -O` reached the guest from the host, and another machine on the
-LAN pinged it ✅. A TAP MTU of 1400 carried 4 MiB by `scp` each way; 1500 was not measured.
+The other names `ifup` knows (`zen0`, `xsf0`, `zzn0`) are in `interfaces(4)` ✅. This guest
+half ran on 2026-12-07 on amigaux 1.1.4 under both builds, with `a2065=tap0` and the two
+lines exactly as the script printed them, and `ifup aen0` did what is described above: the
+router and DNS answered, `apkg update` and `apkg install` worked, telnet, ssh and `scp -O`
+reached the guest from the host, and another machine on the LAN pinged it (3 of 3) ✅. A TAP
+MTU of 1400 carried 4 MiB by `scp` each way; 1500 was not measured.
 
 ## Step 3 on stock Amix 2.1 only {#step-3-on-stock-amix-21-only}
 
@@ -538,9 +594,9 @@ depend on a name service, so this is the correct design regardless. ✅
 ```sh
 # On the guest (amigaux 1.1): ifup -n shows the line aen0 takes, and no mistakes.
 # From the host:
-ping 192.0.2.38                       # -> replies
-python3 tools/host-net/amixsh.py 'ifconfig aen0' 'netstat -rn' 'domainname' \
-        'ping 192.0.2.1' 'ping www.google.com'
+ping -c 3 192.0.2.38                  # -> replies
+AMIX_HOST=192.0.2.38 AMIX_PASS='<root password>' python3 tools/host-net/amixsh.py \
+        'ifconfig aen0' 'netstat -rn' 'domainname' 'ping 192.0.2.1' 'ping www.google.com'
 # Expect: aen0 inet 192.0.2.38 netmask ffffff00 ; default -> 192.0.2.1 via aen0 ;
 #         domainname empty ; "192.0.2.1 is alive" ; "www.google.com is alive"
 
@@ -603,6 +659,9 @@ Useful for automation / agents driving Amix without a visible window:
   (start `Xvfb :77 -screen 0 1280x1024x24 -nolisten tcp` first; drive the console
   with `xdotool windowfocus <id>` + `xdotool type/key`, screenshot with
   `import -window root`). ✅
+- Add `use_gui=no` to the `.uae` file for a run with nobody at the window: without it
+  Amiberry shows its settings window first and waits for **Start**, even when told to skip
+  it ✅.
 - Once `aen0` is up, skip the console entirely and use the LAN: scripted shell via
   [`tools/host-net/amixsh.py`](https://github.com/amigaux/grimoire/blob/master/tools/host-net/amixsh.py) (telnet) and file
   uploads via [`amixput.py`](https://github.com/amigaux/grimoire/blob/master/tools/host-net/amixput.py) (FTP). ✅
@@ -626,8 +685,6 @@ Useful for automation / agents driving Amix without a visible window:
   (amix-base 1.0-34) and again at amix `master` `fcc74b5c`,
   read 2026-12-07 ✅. amix `media/docs/installer.md` and `l11-disk.md` (the first boot writes the
   file; a public profile writes `* dhcp`), read 2026-12-07 ✅.
-- The other two ways (Amiberry's user-mode network; a bridge with DHCP on an emulated
-  X-Surf-100): being checked as of 2026-12-07, no result yet 🔴.
 - `tools/host-net/amix-lan-up.sh` as committed (the TAP MTU of 1400 and `TAP_MTU`, the
   `DOCKER-USER`/`FORWARD` choice, rules added only once), read 2026-12-07 ✅. Its automatic
   choice of the interface, gateway and two free addresses, the saved file, `--dry-run` and the
@@ -643,20 +700,27 @@ Useful for automation / agents driving Amix without a visible window:
   saved file; a second run that kept everything; `amix-lan-down.sh`, after which only the saved
   file differed from the host as found ✅. The `arping` probe is checked against stubs only 🟡.
 - First-hand reproduction, 2026-06-02: Amiberry 8.1.6 (`a2065=tap0`, A2065 attached to a host TAP, MAC `00:80:10:00:00:38`), Amix 2.1 on `Amix.hdf` at `scsi6_a3000`; host = Linux on `192.0.2.0/24` with Docker. Verified host↔guest, gateway/DNS/internet, inbound telnet/ftp, and **reboot persistence** (aen0/route/DNS auto-up after `shutdown -i6`).
+- Runs on 2026-12-07 under upstream Amiberry v8.5.0, built from its tag with GCC 15.2 at `-O3`,
+  and again under the 8.4.2-based build: the machine config above line by line (24-bit
+  addressing, no fast RAM, 512 KB chip RAM, cycle-exact timing and `apkg`, `cpu_speed`, a
+  `cpu_type=` line); `a2065=slirp` with ssh and `scp -O`; the fragmented `ping` at 1400, 2000
+  and 4000 bytes; the A2065's `.uae` forms on a tap (alone, with a MAC-only options line in
+  either order, with `mac=…,tap0`) and the MAC each gave; the routed TAP with the script's lines
+  and a LAN peer; the A2065 and the X-Surf-100 on a bridged tap with DHCP; the ZZ9000 with and
+  without `zz9000_net=slirp` ✅. The X-Surf-100's receive path on a tap in 8.5.0: from source 🟡.
 - A test run on 2026-12-07: a fresh amigaux 1.1.4 install (68030) left at its defaults (`* dhcp`),
   under an Amiberry 8.4.2-based build (commit `9d0119a`), with `a2065=slirp`, with the X-Surf-100
   on slirp, with the ZZ9000 on slirp, and with `a2065=slirp_inbound`: the lease and resolver
   above, `ping`, `apkg update` and `apkg install`, telnet through a `slirp_redir` port, FTP
   through a forwarded port in active and passive mode from `127.0.0.1` and from the host's LAN
-  address ✅; the ZZ9000 without network 🔴. Amiberry's source at that commit: `src/slirp/ctl.h`
+  address, and the ZZ9000 left disconnected on that build without `zz9000_net=slirp` ✅. Amiberry's source at that commit: `src/slirp/ctl.h`
   (the guest's `10.0.2.15`), `src/cfgfile.cpp` (the `slirp_redir` fields), `src/ethernet.cpp`
   (`slirp_inbound`: ports 21–23 and 80) ✅. Further runs the same day, same guest and build:
   the ZZ9000 with `zz9000_net=slirp`; a `slirp_redir` line without the guest's address; ssh
   and 4 MiB `scp -O` each way through `slirp_redir`, with a stock OpenSSH 10.2 client;
   `slirp_inbound` as an ordinary user; the X-Surf-100 on a tap in a bridge inside a private
   network namespace with dnsmasq for DHCP; and the routed TAP with the script's lines, from
-  the host and from another LAN machine ✅. The fragment-reassembly fault: the build's slirp
-  `ip_reass` fix, read in its source 🟡.
+  the host and from another LAN machine ✅.
 - Amiberry 8.0.0 release + PRs [#1784](https://github.com/BlitterStudio/amiberry/pull/1784) (TAP backend, `a2065=tap0`/`a2065=br0`), [#1777](https://github.com/BlitterStudio/amiberry/pull/1777) (PCAP bridged rewrite), [#1774](https://github.com/BlitterStudio/amiberry/pull/1774) (config parse fix). Source: `src/cfgfile.cpp`, `src/ethernet.cpp`, `src/osdep/amiberry_uaenet.cpp`, `src/a2065.cpp`.
 - Amix boot path: `/etc/inittab` (`S2::sysinit:/etc/sysinit`), `/etc/sysinit` (`domainname \`cat /etc/domain\``), `/etc/init.d/inetinit`, `/etc/inet/network-config` (`ifconfig aen0 \`uname -n\` up -trailers`), `/etc/inet/rc.inet` — read directly off the running system.
 - DNS enable: `/etc/netconfig.DNS` (adds `/usr/lib/resolv.so`), `/usr/lib/libsockdns.so` — present on the install; the `domain`-append behaviour matches [amigaunix.com networking notes](https://www.amigaunix.com/doku.php/networking) and was confirmed via a `gethostbyname()` probe.

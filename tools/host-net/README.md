@@ -50,7 +50,7 @@ Why routed rather than a true L2 bridge:
 - The guest still gets a genuine LAN IP, is pingable from other LAN hosts, and
   reaches the gateway / DNS / internet. (A true L2 bridge is also fine if you
   prefer it — `ip link add br0 type bridge`, enslave the NIC + `tap0`, move the
-  host IP onto `br0`, and set `a2065=tap0`. Same Amiberry/guest config.)
+  host IP onto `br0`, and set `a2065=tap0`; the guest then keeps its `* dhcp` line.)
 
 ## Files
 
@@ -124,9 +124,10 @@ sudo sh amix-lan-up.sh
 
 # 2. Start Amiberry with the A2065 on the TAP. In your .uae config, the printed lines:
 #       a2065=tap0
-#       a2065_rom_options=mac=00:80:10:…     # MUST be Commodore OUI 00:80:10; unique on your LAN
 #       bsdsocket_emu=false
-#    (plus the usual A3000 / KS 2.04 / 68030+MMU / scsi_a3000 Amix settings)
+#    (no a2065_rom_options=mac=... line on its own: it silently puts the card on slirp;
+#    for a MAC of your own: a2065_rom_options=mac=00:80:10:xx:xx:xx,tap0),
+#    plus the machine config in the guide (tools/amix-amiberry.uae has it all)
 
 # 3. In the guest, once: on amigaux 1.1 the two printed lines in /etc/inet/interfaces,
 #       aen0  static  <GUEST_IP>/<bits>  gw <gateway>

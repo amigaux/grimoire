@@ -8204,9 +8204,10 @@ The result, with the **example values** used throughout. They are documentation 
 
 It builds on the conceptual [networking page](../how-it-works/networking.md) (the SVR4 STREAMS stack, `aen0`, static-IP/no-DHCP, DNS-off-by-default) and [the Amiberry page](emulation-amiberry.md): **Amiberry 8.x fully runs and installs Amix** — its A3000 on-board SCSI emulates the disk (ID 6) and tape (ID 4) — and adds real A2065 networking. ✅
 
-> Substitute your own IP/gateway/DNS throughout. The host-side helpers in
-> [`tools/host-net/`](https://github.com/amigaux/grimoire/tree/master/tools/host-net/) default to exactly these values and
-> take the LAN interface from `ETH`, or from the default route when that is safe (see Step 1).
+> Substitute your own IP/gateway/DNS throughout. The host-side helper in
+> [`tools/host-net/`](https://github.com/amigaux/grimoire/tree/master/tools/host-net/) chooses
+> the interface and two free addresses of your LAN itself and prints the lines for the
+> `.uae` file and the guest (see Step 1); it refuses these documentation addresses.
 
 ## Three ways to network an emulated Amix
 
@@ -8246,19 +8247,66 @@ have been run.
 
 ## Step 1 — Host side (proxy-ARP routed TAP)
 
-Run the helper (idempotent). Its built-in default guest address is only an example — **always set `GUEST_IP` to the address you chose for your LAN**, e.g. `GUEST_IP=192.0.2.38`, and name the LAN interface in `ETH`:
+On an ordinary home LAN, run the helper with no values. First see what it would choose,
+then run it:
 
 ```sh
-sudo env GUEST_IP=192.0.2.38 ETH=<wired interface> sh tools/host-net/amix-lan-up.sh
+sh tools/host-net/amix-lan-up.sh --dry-run     # prints the choice, changes nothing
+sudo sh tools/host-net/amix-lan-up.sh
 ```
 
-Without `ETH` the script takes the interface of the default route, and stops with a
-message asking for `ETH=` when that interface is wireless or when another interface
-also has an address in the guest's subnet, rather than guess 🟡 (checked in a dry run,
-not on a live host). On a host whose only LAN link is Wi-Fi, name the wireless interface
-in `ETH` yourself: the script never picks one on its own. Proxy ARP for one address works
-over Wi-Fi in principle, since the access point sees only the host's MAC, but this has not
-been run over Wi-Fi 🟡.
+With nothing set, it works out everything and says what it chose 🟡 (dry runs against
+stubbed `ip`, `arping` and `ping` only; not yet run on a live LAN):
+
+- **The LAN interface (`ETH`)** is the one the default route uses, and the **gateway** is that
+  route's router. It stops with a message asking for `ETH=` when that interface is wireless,
+  or when another interface also has an address in the same subnet, rather than guess.
+- **Two free addresses** of that subnet: the guest's (`GUEST_IP`) and the host's end of the
+  tap (`TAP_ANCHOR`). It tries from the top of the range downwards and skips an address that
+  is the host's or the gateway's, is in the host's neighbour table, or answers `arping` (as
+  root) or `ping`. It uses only a private subnet (`10.`, `172.16.`–`172.31.`, `192.168.`) of
+  `/24` to `/30`, and otherwise stops and asks for the two addresses.
+- **It keeps the choice** in `/var/lib/amix-lan/addresses` and every later run, the
+  [boot-time service](#persistence-survives-reboot) included, uses the same addresses, so the
+  guest's line never has to change. `amix-lan-down.sh` leaves that file in place; delete it
+  to choose again.
+- **At the end it prints what to copy**: the three `.uae` lines for
+  [Step 2](#step-2-amiberry-config), with a Commodore MAC made from the guest's address, and the
+  guest's two lines for [Step 3](#step-3-inside-amix-amigaux-11), an `aen0 static` line with the
+  chosen address, prefix and gateway and a `dns` line naming the router.
+
+A device that is switched off does not answer a probe, so make sure your router's DHCP pool
+cannot hand out the two addresses: reserve them in the router, or keep its pool below them.
+The script says this too when it has chosen them.
+
+> **Choose your addresses yourself (the manual way).** Values you give win over the
+> automatic choice, and are kept the same way.
+>
+> 1. **`GUEST_IP`**: an address of your own LAN that nothing else uses, best outside the
+>    range your router's DHCP hands out.
+> 2. **`TAP_ANCHOR`**: a second unused address of the same LAN. The host puts it on its end
+>    of the tap; nothing else on the LAN uses it.
+> 3. **Gateway**: your router, the address after `via` in `ip route show default`. Your
+>    router is usually the name server too.
+> 4. **`ETH`**: the interface name after `dev` in the same `ip route show default`.
+>
+> For example, on a LAN whose addresses begin `192.168.0.`, with the router at `.1` and the
+> wired interface `eno1`, take the guest at `.200` and the anchor at `.201`:
+>
+> ```sh
+> N=192.168.0
+> sudo env ETH=eno1 GUEST_IP=$N.200 TAP_ANCHOR=$N.201 sh tools/host-net/amix-lan-up.sh
+> ```
+>
+> The same guest address and gateway go into the guest's line in
+> [Step 3](#step-3-inside-amix-amigaux-11): `aen0  static  <your network>.200/24  gw <your
+> network>.1`, and `dns <your network>.1`. The script prints those lines with the full
+> addresses filled in. The documentation addresses on this page (`192.0.2.x`) never work on a
+> real LAN, and the script refuses them.
+
+On a host whose only LAN link is Wi-Fi, name the wireless interface in `ETH` yourself: the
+script never picks one on its own. Proxy ARP for one address works over Wi-Fi in principle,
+since the access point sees only the host's MAC, but this has not been run over Wi-Fi 🟡.
 
 That is exactly equivalent to (LAN NIC shown as `$ETH`):
 
@@ -8559,15 +8607,16 @@ empty lists; the next `netstat` rebuilds it ✅ ([quirk 104](../how-it-works/qui
   `shutdown -i6`, `aen0` comes up at `.38`, the route is set, `domainname` is empty,
   and `ping www.google.com` works — with zero manual steps. ✅
 - **Host:** the `ip`/`sysctl`/`iptables` state is not persistent. Install the
-  service so it's recreated at boot, and pin the wired interface and your addresses
-  in a drop-in (at boot the default route may not be on the wired interface yet). Set
-  `TAP_OWNER` to the user who runs Amiberry: a service has no login user, so without it
-  the TAP is created owned by root ✅.
+  service so it's recreated at boot. Run `amix-lan-up.sh` by hand once first, so the
+  addresses are chosen and saved: the service then reuses them, and the interface too,
+  from `/var/lib/amix-lan/addresses` 🟡 (dry runs only). Values set in a drop-in win
+  over the saved ones. Set `TAP_OWNER` to the user who runs Amiberry: a service has no
+  login user, so without it the TAP is created owned by root ✅.
   ```sh
   sudo install -m 755 tools/host-net/amix-lan-up.sh tools/host-net/amix-lan-down.sh /usr/local/sbin/
   sudo install -m 644 tools/host-net/amix-lan.service /etc/systemd/system/
   sudo mkdir -p /etc/systemd/system/amix-lan.service.d
-  printf '[Service]\nEnvironment=ETH=<wired interface> TAP_OWNER=<user> GUEST_IP=192.0.2.38 TAP_ANCHOR=192.0.2.17\n' |
+  printf '[Service]\nEnvironment=TAP_OWNER=<user>\n' |
       sudo tee /etc/systemd/system/amix-lan.service.d/local.conf
   sudo systemctl daemon-reload && sudo systemctl enable --now amix-lan.service
   ```
@@ -8607,7 +8656,13 @@ Useful for automation / agents driving Amix without a visible window:
 - The other two ways (Amiberry's user-mode network; a bridge with DHCP on an emulated
   X-Surf-100): being checked as of 2026-12-07, no result yet 🔴.
 - `tools/host-net/amix-lan-up.sh` as committed (the TAP MTU of 1400 and `TAP_MTU`, the
-  `DOCKER-USER`/`FORWARD` choice, rules added only once), read 2026-12-07 ✅.
+  `DOCKER-USER`/`FORWARD` choice, rules added only once), read 2026-12-07 ✅. Its automatic
+  choice of the interface, gateway and two free addresses, the saved file, `--dry-run` and the
+  printed lines: `sh -n`, ShellCheck and dry runs against stubbed `ip`, `arping` and `ping`
+  on 2026-12-07 (a plain `/24`, addresses in use by ARP, the neighbour table and ping, a
+  wireless default route, two interfaces in one subnet, a `/16` and a public subnet refused,
+  documentation addresses refused, a run as root with stubs that saved its choice and a second
+  run and a run with no saved file that reused it) 🟡; not run on a live LAN.
 - First-hand reproduction, 2026-06-02: Amiberry 8.1.6 (`a2065=tap0`, A2065 attached to a host TAP, MAC `00:80:10:00:00:38`), Amix 2.1 on `Amix.hdf` at `scsi6_a3000`; host = Linux on `192.0.2.0/24` with Docker. Verified host↔guest, gateway/DNS/internet, inbound telnet/ftp, and **reboot persistence** (aen0/route/DNS auto-up after `shutdown -i6`).
 - Amiberry 8.0.0 release + PRs [#1784](https://github.com/BlitterStudio/amiberry/pull/1784) (TAP backend, `a2065=tap0`/`a2065=br0`), [#1777](https://github.com/BlitterStudio/amiberry/pull/1777) (PCAP bridged rewrite), [#1774](https://github.com/BlitterStudio/amiberry/pull/1774) (config parse fix). Source: `src/cfgfile.cpp`, `src/ethernet.cpp`, `src/osdep/amiberry_uaenet.cpp`, `src/a2065.cpp`.
 - Amix boot path: `/etc/inittab` (`S2::sysinit:/etc/sysinit`), `/etc/sysinit` (`domainname \`cat /etc/domain\``), `/etc/init.d/inetinit`, `/etc/inet/network-config` (`ifconfig aen0 \`uname -n\` up -trailers`), `/etc/inet/rc.inet` — read directly off the running system.

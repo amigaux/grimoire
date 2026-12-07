@@ -8212,7 +8212,7 @@ It builds on the conceptual [networking page](../how-it-works/networking.md) (th
 
 | Way | When to choose it | Status |
 |---|---|---|
-| **A routed TAP with proxy ARP** (this page) | The guest needs its own address on your LAN, reachable from other machines, and the host is on **Wi-Fi** or you do not want a bridge: the host forwards at the IP layer, so the LAN sees only the host's own MAC and the host's own address and route stay untouched | ✅ (2026-06, stock 2.1) |
+| **A routed TAP with proxy ARP** (this page) | The guest needs its own address on your LAN, reachable from other machines, and you want no bridge: the host forwards at the IP layer, so its own address and route stay untouched | ✅ (2026-06, stock 2.1) |
 | **Amiberry's user-mode network** (slirp) | Outbound access (`apkg`, `ftp` out, name lookups) with no host set-up and no root: the emulator itself carries the guest's traffic, and other machines do not reach the guest by its own address | 🔴 being checked |
 | **A bridge, with DHCP, on an emulated X-Surf-100** | A wired host where a bridge is acceptable: the guest is an ordinary LAN host and takes its address from your DHCP server (`xsf0 dhcp`) | 🔴 being checked |
 

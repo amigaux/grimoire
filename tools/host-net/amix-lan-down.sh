@@ -7,17 +7,22 @@
 # also clears an interface-wide proxy_arp=1, which older versions of
 # amix-lan-up.sh set and the per-address model no longer uses.
 #
-# The guest's address: GUEST_IP if set, else the one amix-lan-up.sh saved in
-# $STATE, else the /32 route on the TAP. The saved file is kept, so the next
-# amix-lan-up.sh gives the guest the same address again.
+# It removes only a set-up that $STATE names (TAP= and the guest's address),
+# so a tap something else made is never touched; the saved file is kept, so the
+# next amix-lan-up.sh gives the guest the same address again. An earlier
+# version's set-up, with no saved file, is removed by naming the guest:
+# sudo env GUEST_IP=<address> sh amix-lan-down.sh.
 TAP="${TAP:-tap0}"
 STATE="${STATE:-/var/lib/amix-lan/addresses}"
-if [ -z "${GUEST_IP:-}" ] && [ -r "$STATE" ]; then
-    GUEST_IP="$(sed -n 's/^GUEST_IP=\([0-9.]*\)$/\1/p' "$STATE" | head -1)"
+saved() { [ -r "$STATE" ] && sed -n "s/^$1=\\([0-9A-Za-z_.:-]*\\)\$/\\1/p" "$STATE" | head -1; }
+OURS=0
+[ "$(saved TAP)" = "$TAP" ] && OURS=1
+[ -n "${GUEST_IP:-}" ] && OURS=1
+if [ "$OURS" = 0 ]; then
+    echo "[amix-lan] nothing removed: $STATE does not name $TAP, so amix-lan-up.sh did not set it up (set GUEST_IP to remove an earlier version's set-up)"
+    exit 0
 fi
-if [ -z "${GUEST_IP:-}" ]; then
-    GUEST_IP="$(ip -4 route show dev "$TAP" 2>/dev/null | awk '$1 ~ /^[0-9.]+(\/32)?$/ { sub(/\/32$/, "", $1); print $1; exit }')"
-fi
+[ -n "${GUEST_IP:-}" ] || GUEST_IP="$(saved GUEST_IP)"
 
 # The LAN interfaces: ETH if set, any holding a proxy entry for the guest, and
 # the other side of any forward rule for the TAP.

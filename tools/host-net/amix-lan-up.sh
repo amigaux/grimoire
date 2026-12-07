@@ -26,10 +26,14 @@
 #               each skipped when it is the host's, the gateway, in the neighbour
 #               table, or answers arping (as root) or ping. Only a private
 #               (RFC 1918) subnet of /24 to /30 is used.
-# The choice is saved in $STATE and reused by every later run (the systemd unit's
-# too), so the guest's address stays the same; with no saved file, an existing tap
-# is read back. Values given in the environment win and are saved. At the end the
-# script prints the .uae lines and the guest's /etc/inet/interfaces lines.
+# The choice is saved in $STATE, with the tap's name, and reused by every later
+# run (the systemd unit's too), so the guest's address stays the same. Values given
+# in the environment win and are saved. At the end the script prints the .uae lines
+# and the guest's /etc/inet/interfaces lines.
+#
+# A tap that already exists is used only when $STATE names it. One that something
+# else made (another emulator set-up, an earlier version of this script) is never
+# taken over: a real run stops and says so; set TAP=<another name>, or remove it.
 # --dry-run prints the choice and changes nothing (it does probe the addresses).
 #
 # Idempotent. Run as root. Tested 2026-06 on Ubuntu-family host with Docker
@@ -116,14 +120,15 @@ ETH_CIDR="$(ip -o -4 addr show dev "$ETH" scope global 2>/dev/null | awk '$3 == 
 GW="$(ip route show default dev "$ETH" 2>/dev/null | awk '/^default/ { for (i = 1; i < NF; i++) if ($i == "via") { print $(i + 1); exit } }')"
 BITS="${ETH_CIDR#*/}"
 
-# 2. The two addresses: given, else saved, else read back from the tap, else chosen.
+# The tap: never take over one this script did not make.
+if ip link show "$TAP" >/dev/null 2>&1 && [ "$(saved TAP)" != "$TAP" ]; then
+    FOREIGN="$TAP already exists and $STATE does not name it, so this script did not set it up; a real run stops rather than re-address it. Set TAP=<another name>, or remove it first (sudo ip link del $TAP) if it is an earlier amix-lan-up.sh's"
+    if [ "$DRY" = 1 ]; then echo "amix-lan: warning: $FOREIGN" >&2; else die "$FOREIGN"; fi
+fi
+
+# 2. The two addresses: given, else saved, else chosen.
 [ -n "${GUEST_IP:-}" ] || { GUEST_IP="$(saved GUEST_IP)"; [ -z "$GUEST_IP" ] || FROM_G="saved in $STATE"; }
 [ -n "${TAP_ANCHOR:-}" ] || { TAP_ANCHOR="$(saved TAP_ANCHOR)"; [ -z "$TAP_ANCHOR" ] || FROM_A="saved in $STATE"; }
-if [ -z "$GUEST_IP" ] && [ -z "$TAP_ANCHOR" ] && ip link show "$TAP" >/dev/null 2>&1; then
-    TAP_ANCHOR="$(ip -o -4 addr show dev "$TAP" 2>/dev/null | awk '$3 == "inet" { split($4, c, "/"); print c[1]; exit }')"
-    GUEST_IP="$(ip -4 route show dev "$TAP" 2>/dev/null | awk '$1 ~ /\/32$/ || $1 ~ /^[0-9.]+$/ { sub(/\/32$/, "", $1); print $1; exit }')"
-    if [ -n "$GUEST_IP" ] && [ -n "$TAP_ANCHOR" ]; then FROM_G="read back from $TAP"; FROM_A="$FROM_G"; else GUEST_IP=; TAP_ANCHOR=; fi
-fi
 
 PROBE=ping
 [ "$(id -u)" = 0 ] && command -v arping >/dev/null 2>&1 && arping -V 2>&1 | grep -q iputils && PROBE="arping and ping"
@@ -197,8 +202,8 @@ if [ "$DRY" = 1 ]; then
 fi
 
 mkdir -p "$(dirname "$STATE")"
-printf 'ETH=%s\nGUEST_IP=%s\nTAP_ANCHOR=%s\n' "$ETH" "$GUEST_IP" "$TAP_ANCHOR" > "$STATE"
-say "saved in $STATE: ETH=$ETH GUEST_IP=$GUEST_IP TAP_ANCHOR=$TAP_ANCHOR"
+printf 'TAP=%s\nETH=%s\nGUEST_IP=%s\nTAP_ANCHOR=%s\n' "$TAP" "$ETH" "$GUEST_IP" "$TAP_ANCHOR" > "$STATE"
+say "saved in $STATE: TAP=$TAP ETH=$ETH GUEST_IP=$GUEST_IP TAP_ANCHOR=$TAP_ANCHOR"
 say "guest=$GUEST_IP tap=$TAP eth=$ETH owner=${TAP_OWNER:-root} anchor=$TAP_ANCHOR"
 
 # 1. Persistent, user-owned TAP. Amiberry attaches to it via TUNSETIFF

@@ -92,6 +92,11 @@ stubbed `ip`, `arping` and `ping` only; not yet run on a live LAN):
   [boot-time service](#persistence-survives-reboot) included, uses the same addresses, so the
   guest's line never has to change. `amix-lan-down.sh` leaves that file in place; delete it
   to choose again.
+- **It never takes over a tap it did not make.** The saved file names the tap; when a tap of
+  that name already exists and the file does not name it (another emulator set-up made it,
+  say), a real run stops and says so. Name another device with `TAP=<name>`. In the same way
+  `amix-lan-down.sh` removes only the set-up the file names; an earlier version's set-up, with
+  no saved file, is removed with `sudo env GUEST_IP=<its address> sh amix-lan-down.sh`.
 - **At the end it prints what to copy**: the three `.uae` lines for
   [Step 2](#step-2-amiberry-config), with a Commodore MAC made from the guest's address, and the
   guest's two lines for [Step 3](#step-3-inside-amix-amigaux-11), an `aen0 static` line with the
@@ -483,8 +488,10 @@ Useful for automation / agents driving Amix without a visible window:
   printed lines: `sh -n`, ShellCheck and dry runs against stubbed `ip`, `arping` and `ping`
   on 2026-12-07 (a plain `/24`, addresses in use by ARP, the neighbour table and ping, a
   wireless default route, two interfaces in one subnet, a `/16` and a public subnet refused,
-  documentation addresses refused, a run as root with stubs that saved its choice and a second
-  run and a run with no saved file that reused it) 🟡; not run on a live LAN.
+  documentation addresses refused, a tap it did not make refused, runs as root with stubs that
+  saved the choice and reused it) 🟡; and one `--dry-run` without root on a Linux host on a
+  wired home `/24`, which chose two addresses by `ping` and the router as gateway, and warned
+  about an existing tap that no saved file named ✅. Not run as root on a live LAN 🟡.
 - First-hand reproduction, 2026-06-02: Amiberry 8.1.6 (`a2065=tap0`, A2065 attached to a host TAP, MAC `00:80:10:00:00:38`), Amix 2.1 on `Amix.hdf` at `scsi6_a3000`; host = Linux on `192.0.2.0/24` with Docker. Verified host↔guest, gateway/DNS/internet, inbound telnet/ftp, and **reboot persistence** (aen0/route/DNS auto-up after `shutdown -i6`).
 - Amiberry 8.0.0 release + PRs [#1784](https://github.com/BlitterStudio/amiberry/pull/1784) (TAP backend, `a2065=tap0`/`a2065=br0`), [#1777](https://github.com/BlitterStudio/amiberry/pull/1777) (PCAP bridged rewrite), [#1774](https://github.com/BlitterStudio/amiberry/pull/1774) (config parse fix). Source: `src/cfgfile.cpp`, `src/ethernet.cpp`, `src/osdep/amiberry_uaenet.cpp`, `src/a2065.cpp`.
 - Amix boot path: `/etc/inittab` (`S2::sysinit:/etc/sysinit`), `/etc/sysinit` (`domainname \`cat /etc/domain\``), `/etc/init.d/inetinit`, `/etc/inet/network-config` (`ifconfig aen0 \`uname -n\` up -trailers`), `/etc/inet/rc.inet` — read directly off the running system.

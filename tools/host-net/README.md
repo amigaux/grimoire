@@ -33,7 +33,9 @@ that is the host's, the gateway, in the neighbour table, or answers `arping` (as
 default-route interface is wireless or another interface shares its subnet, saves the choice
 in `/var/lib/amix-lan/addresses` for every later run, and prints the `.uae` lines and the
 guest's `/etc/inet/interfaces` lines. `--dry-run` prints the choice and changes nothing 🟡
-(dry runs against stubbed `ip`, `arping` and `ping` only, not on a live host).
+(dry runs against stubbed `ip`, `arping` and `ping`, and one `--dry-run` without root on a
+live host; not run as root on a live LAN). A tap that already exists is used only when the
+saved file names it: one that another program made stops a real run (set `TAP=<name>`).
 
 Why routed rather than a true L2 bridge:
 
@@ -52,7 +54,7 @@ Why routed rather than a true L2 bridge:
 | File | Purpose |
 |---|---|
 | `amix-lan-up.sh`   | Idempotent host setup: chooses or reuses the interface and addresses, then TAP, proxy ARP for the guest's address, ip_forward, `/32` route, forward rules (Docker-aware); prints the guest's lines. `--dry-run` changes nothing. |
-| `amix-lan-down.sh` | Full teardown; clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left, and the guest's address from the saved file or the tap (dry run only 🟡). Keeps the saved file. |
+| `amix-lan-down.sh` | Full teardown of the set-up the saved file names (another program's tap is never touched); clears an interface-wide `proxy_arp=1` that older versions set. With `ETH` unset it finds the LAN interface from what `amix-lan-up.sh` left (dry run only 🟡). Keeps the saved file. An earlier version's set-up, with no saved file: `sudo env GUEST_IP=<address> sh amix-lan-down.sh`. |
 | `amix-lan.service` | systemd unit so the host side comes up at boot (after `docker.service`). |
 | `amixsh.py`        | Run shell commands on Amix over telnet, scripted (no PTY). Good for automation / agents. [Limits and exit status](#amixshpy-limits-and-exit-status) below. |
 | `test-amixsh.py`   | Tests for `amixsh.py`'s exit status against a fake login and shell. Needs no Amix box, and so tests the script's logic, not a real tty. |

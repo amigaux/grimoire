@@ -788,3 +788,9 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   and garbage counters, with the stock 2.1c kernel (`80a1204f…`) and two other builds; empty lists and zeros in an
   emulator with memory at `0x08000000`; after `rm` the next `netstat` rebuilds it (+`0x01000000`) and is right ✅.
   What makes `netstat` rebuild it by itself is open 🔴. Quirk 104; pointers in quirks 80 and 93, networking, LAN.
+- **2026-12-06 — every boot empties `/var/tmp` as well as `/tmp`.** The stock `/etc/init.d/RMTMPFILES`
+  (`rc2.d/S05RMTMPFILES`; amix-system `988b0f8`) removes and remakes both (`1777`, `sys`/`sys`) when the previous
+  run level is `S` or `1`; it spares a directory that is or holds a mount point, keeps a symbolic link and empties
+  it, and touches `/var/tmp` only when it or `/usr/bin` exists ✅ (read). On a 1.1.2 install under emulation a
+  counter kept in `/var/tmp` was gone after each boot, and under `/home` it advanced one step per boot ✅.
+  Boot process, kernel build, the package walk-through.

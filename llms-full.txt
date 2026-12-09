@@ -294,7 +294,7 @@ The **stock** Amix kernel **predates the 68040 MMU** and has no support for it (
 
 ### Zorro III — stock support is Zorro II only
 
-**Stock** Amix supports **Zorro II expansion only**; out of the box it has **no Zorro III support**. ✅ The stock drivers just dereference the address `autocon()` returns, which only reaches Zorro II boards (≤ 24-bit, inside [the identity-mapped low 1 GB](../drivers/zorro-autoconfig.md#the-identity-map)), and — because that kernel source was never shipped — the *stock* card set can't be patched in place. ✅ This is **not** a hard wall for a *purpose-written* driver, though: one that maps the board explicitly (the kernel's `sptalloc()` primitive, or a window that happens to fall inside the identity map) **can** reach a Zorro III board — the [A4091/A4092 SCSI driver](../drivers/a4091-53c710-driver.md) (🟡 — real hardware via an A4092 under the 68060 kernels, measured on one machine; emulation only on the 68030 line, and a Z3660 in its 68030-emulation mode cannot do bus-master DMA at all ✅, because its firmware hides the real Zorro III boards from the emulated machine 🟡) and the [Z3660 ethernet driver](../drivers/z3660-ethernet-driver.md) (✅ real hardware) both do. For ordinary use, assume a card must work in (or fall back to) **Zorro II** address ranges.
+**Stock** Amix supports **Zorro II expansion only**; out of the box it has **no Zorro III support**. ✅ The stock drivers just dereference the address `autocon()` returns, which only reaches Zorro II boards (≤ 24-bit, inside [the identity-mapped low 1 GB](../drivers/zorro-autoconfig.md#the-identity-map)), and — because that kernel source was never shipped — the *stock* card set can't be patched in place. ✅ This is **not** a hard wall for a *purpose-written* driver, though: one that maps the board explicitly (the kernel's `sptalloc()` primitive, or a window that happens to fall inside the identity map) **can** reach a Zorro III board — the [A4091/A4092 SCSI driver](../drivers/a4091-53c710-driver.md) (🟡 — real hardware via an A4092 under the 68060 kernels, measured on one machine; emulation only on the 68030 line, and a Z3660 in its 68030-emulation mode cannot do bus-master DMA at all ✅, because its firmware hides the real Zorro III boards from the emulated machine ✅) and the [Z3660 ethernet driver](../drivers/z3660-ethernet-driver.md) (✅ real hardware) both do. For ordinary use, assume a card must work in (or fall back to) **Zorro II** address ranges.
 
 Board addresses are assigned at reset by the Amiga **AUTOCONFIG** mechanism, which Amix reads through the kernel's `autocon()` interface — again, **Zorro II only**. ✅ See [the Zorro autoconfig driver page](../drivers/zorro-autoconfig.md) for how drivers consume this.
 
@@ -437,7 +437,7 @@ The full, annotated config table lives in [the WinUAE emulation guide](../gettin
 - Card-specific repos: [`hydra-amix`](https://github.com/amigaux/hydra-amix), [`va2000-amix`](https://github.com/asokero/va2000-amix), [`xrtg-amix`](https://github.com/asokero/xrtg-amix).
 - The A4091-on-Amix project, [`amigaux/amix`](https://github.com/amigaux/amix) `kernel/drivers/a4091/` — its `README.md` status table (reproduced locally in Amiberry on real Amix 2.1c ✅; the A4091 board on real hardware pending 🟡; the A4092 on real hardware on the 68060 line). A4091 product id `0x02020054`, the NCR/Symbios 53C710, and the chipset-gated (VPOSR `0xDFF004`) A3000-SCSI detection verified against `driver.conf` (the `0x02020054  a4091queue` row, from which the build harness generates the `sd.c` `scsicard[]` entry), `src/kernel-patches/support.c.patch` (the AGA/ECS chipset gate), and `src/a4091-wr.c` (the 53C710 driver).
 - The **A4092 and the multi-controller install** 🟡 — the `kernel/drivers/a4091/README.md` status table (root filesystem on an A4092 on the 68060 line) and [`amigaux/amix`](https://github.com/amigaux/amix) `media/docs/release-notes-amigaux-1.0.md` ("Installing from CD, and onto a disk behind the A4092": the CD at `cdfs 1,3`, a root behind the A4092 at `c9d0`), measured on one A4000 + Z3660; the `cN = card × 8 + unit` decode on [the device list](../reference/device-list.md).
-- The **Z3660's 68030 mode and Zorro III bus masters** 🟡 — the Z3660 fork's firmware source ([jusii/Z3660-amix](https://github.com/jusii/Z3660-amix), `4b1213d`, on `amix-1.1`: `real_z3_hidden = amix_mode` in `Z3660_emu/src/uae/uae_emulator.cpp`), read 2026-12-08; the full reasoning is on [the A4091 driver page](../drivers/a4091-53c710-driver.md).
+- The **Z3660's 68030 mode and Zorro III bus masters** ✅ — a first-party A4000D record (2026-12-09, two cold boots: the firmware's serial log and Amix's board list, the A4092 absent) and the Z3660 fork's firmware source ([jusii/Z3660-amix](https://github.com/jusii/Z3660-amix), `4b1213d`, on `amix-1.1`: `real_z3_hidden = amix_mode` in `Z3660_emu/src/uae/uae_emulator.cpp`), read 2026-12-08; the full reasoning is on [the A4091 driver page](../drivers/a4091-53c710-driver.md).
 - **X on AGA** 🟡 — [hmlio/amix-x11-aga](https://github.com/hmlio/amix-x11-aga): its `README.md` (the `Xaga` colour server, 16 colours on a stock kernel, 256 with a console patch; the real-A4000/030 claim) and `docs/design.md` (the stock X11R4 mono server runs on AGA). Third-party, not reproduced here.
 - a4091.device open-source project: [github.com/A4091/a4091-software](https://github.com/A4091/a4091-software) (A4091 autoboot ROM + the `ncr53cxxx` SCRIPTS assembler).
 - The **amix-packagemanager** bench-RAM investigation, 2026-07-22 (Amiberry, fixed kernel sum-r 42265): 16 MB-exactly proven clean (SCSI read/write-readback/double-read + byte-exact base-set digest, recomputed via `tools/repo/altroot_attest.py`) and the 8 MB memory-exhaustion livelock signature (pegged host CPU, no panic, all I/O dead) reproduced ✅.
@@ -16109,15 +16109,21 @@ real hardware):
 **Not with the Z3660 in 68030 mode** ✅: in its Amix 68030-emulation mode the Z3660 firmware hides the
 motherboard memory and maps `$DD0000` to its emulated A3000 SCSI, so neither the onboard 53C710 nor any
 other bus master can be used on that boot. An A4091/A4092 cannot be used in that mode either ✅. The
-firmware's reasons, read from its source and not yet seen in a boot log 🟡:
+firmware's reasons:
 
-- **The board is never configured.** With `amix_mode YES` the firmware hides every real Zorro III
-  board from the emulated machine: once the card's own boards are configured, the emulated CPU reads 0
-  from the Zorro III AutoConfig space, and the serial log says
-  `[Core1] amix_mode: real Zorro III boards hidden from the guest`. Kickstart never configures the
-  A4091/A4092, its ROM `scsi.device` never runs, and Amix gets no ConfigDev for it. The hide was added
-  after a passed-through A4092 stalled the bus within seconds of Kickstart configuring it in that mode,
-  and the machine reset in a loop.
+- **The board is never configured** ✅ (measured on an A4000D, two cold boots, 2026-12-09). With
+  `amix_mode YES` the firmware hides every real Zorro III board from the emulated machine. Its serial
+  log prints `[Core1] amix_mode: real Zorro III boards hidden from the guest` (on the shared UART the
+  line arrives interleaved with the other core's output), and Amix's board list showed only the
+  Z3660's own two boards: its Zorro III RAM at `0x40000000` (256 MiB) and a board at `0x00E90000`.
+  The A4092 and a PCI bridge, both fitted, were absent. So Kickstart never configures the A4091/A4092,
+  its ROM `scsi.device` never runs, and Amix gets no ConfigDev for it. How the hide works, from the
+  source 🟡: once the card's own boards are configured, the emulated CPU reads 0 from the Zorro III
+  AutoConfig space. The hide was added after a passed-through A4092 stalled the bus within seconds of
+  Kickstart configuring it in that mode, and the machine reset in a loop 🟡.
+
+The other two reasons are read from the firmware source and have not been measured 🟡:
+
 - **The Amix RAM window would not be safe for DMA.** Without the hide, the FPGA would decode
   `0x08000000`–`0x0FFFFFFF` for any bus master, straight into the DDR the emulated 68030 uses as its
   RAM. Nothing keeps the ARM caches coherent with a foreign master, so the expected result is silent
@@ -16150,7 +16156,7 @@ beam counter runs slow there. A fix that counts lines passed is pending.
 | The same A4092: writes, root (two boots, 2026-10-03), a full install onto a disk behind it (2026-10-11) | 🟡 one machine |
 | A second A4092 card on the same machine; root on an A4092 under the 1.1 module kernel (68060 line) | ✅ 2026-10-27, one machine |
 | The A4000T onboard 53C710 as root (1.1 module kernel, 68060 line) | ✅ 2026-10-28, one machine |
-| Any bus-master DMA with the Z3660 in its 68030-emulation mode | ✅ not possible (the firmware hides the real Zorro III boards from the emulated machine 🟡) |
+| Any bus-master DMA with the Z3660 in its 68030-emulation mode | ✅ not possible (the firmware hides the real Zorro III boards from the emulated machine ✅) |
 
 ## See also
 
@@ -16208,7 +16214,9 @@ beam counter runs slow there. A fix that counts lines passed is pending.
 - The Zorro III write-path and DMA work on an A4000D + Z3660 (first-party record, 2026-10-17 to 2026-10-19) ✅: the ACP coherence rule, the CPLD arbiter priority, the A4092 CPLD 1.4.21 `SM` gate (with the CPLD's logic), the 53C710 behaviours, the menu-route and OS-route rates.
 - The second A4092 card and the module-kernel rows (first-party record, 2026-10-26 to 2026-10-27) ✅; `amix-kerntools` CHANGELOG 2026-10-27/28 (the A4000D and A4000T metal blocks).
 - amix `kernel/drivers/a4091/docs/A4000T-ONBOARD-710.md` §1 (the onboard chip versus the A4091, from the reference driver's `a4091.h`, `attach.c`, `siop.c`, `ncr7xx.c`), §2 "T0 result" (the read hangs and the 21 answered reads), §10.10 (the Z3660 68030 mode) ✅.
-- The **Z3660's Amix 68030 mode and Zorro III bus masters** 🟡 (firmware source read 2026-12-08) —
+- The **Z3660's Amix 68030 mode and Zorro III bus masters** — the hidden boards measured ✅
+  (first-party record, 2026-12-09: an A4000D with a Z3660 in its Amix 68030 mode, two cold boots, the
+  firmware's serial log and Amix's board list); the rest 🟡 (firmware source read 2026-12-08) —
   the Z3660 fork's firmware ([jusii/Z3660-amix](https://github.com/jusii/Z3660-amix), the line
   carrying `4b1213d`, on `amix-1.1`): `Z3660_emu/src/uae/uae_emulator.cpp` (`real_z3_hidden =
   amix_mode`, the zero AutoConfig reads, and the commit's account of the A4092 bus stall),

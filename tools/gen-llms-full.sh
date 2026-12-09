@@ -18,6 +18,7 @@ order=(
   docs/how-it-works/68040-68060-status.md
   docs/how-it-works/boot-process.md
   docs/how-it-works/kernel-architecture.md
+  docs/how-it-works/kernel-lineage.md
   docs/how-it-works/filesystems-and-disks.md
   docs/how-it-works/networking.md
   docs/how-it-works/x11-and-desktop.md

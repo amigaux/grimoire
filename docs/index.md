@@ -61,6 +61,7 @@ is plain Markdown with stable headings, exact commands, and inline source-confid
 [040/060 status](how-it-works/68040-68060-status.md) ·
 [Boot process](how-it-works/boot-process.md) ·
 [Kernel architecture](how-it-works/kernel-architecture.md) ·
+[Kernel lineage](how-it-works/kernel-lineage.md) ·
 [Filesystems & disks](how-it-works/filesystems-and-disks.md) ·
 [Networking](how-it-works/networking.md) ·
 [X11 & desktop](how-it-works/x11-and-desktop.md) ·

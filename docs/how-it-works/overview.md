@@ -26,7 +26,10 @@ Amix was a **direct port of AT&T's 3B2 (WE32x00) SVR4 codebase**, not an evoluti
 EAB/datagubbe, but no primary citation.) Commodore chose the 3B2 source for licensing-cost reasons rather than starting from a
 native m68k tree, which is why several defaults (for example the System V `s5` filesystem default —
 see [filesystems and disks](filesystems-and-disks.md)) look like 3B2 inheritances 🟡 (exact rationale
-unconfirmed). The port was led
+unconfirmed). Amix's own files tell a more specific story: the 2.1c kernel is SVR4.0 Version 2, from the SVR4.0
+trunk at about the point AT&T's i386 release branched, and it came to the 68k through Motorola's
+port, which the community account does not mention 🟡 (inferred; the evidence is on
+[kernel lineage](kernel-lineage.md)). The 3B2 traces in its headers come with that trunk 🟡. The port was led
 by **Michael Ditto**, "Unix Systems Software Architect" at Commodore from 1988 to 1991. ✅
 Contemporaries describe the effort as "quick and dirty." 🟡 (community-reported)
 
@@ -139,6 +142,7 @@ The releases, with confidence tags carried straight from the research brief:
 
 - The **2026-09-29 Y2K correction** ✅ — `date 092912002026` accepted on a stock 2.1c box; the stock `setclk` boot run ending in `date: bad conversion`; the patch disk's 103-member cpio carrying no `setclk` ([quirks §7](quirks.md#7-y2k-setclk-and-the-kernels-1999-date-cap)).
 - Research brief §1 (identity, lineage, history; version matrix) — `sources/research-brief.md`.
+- The SVR4.0 Version 2 base, the i386 branch point and Motorola's port: [kernel lineage](kernel-lineage.md) and its sources (the shipped `amigaux/amix-system` tree; a first-party comparison with published AT&T trees, 2026-11-11) 🟡.
 - Research brief §2 (the stock 68020/030 limit) and the [040/060 status page](68040-68060-status.md).
 - The A4000T metal run: Amix 2.1c reaches `login:` about 60 s after power-on on a **real 68LC060** (the FPU-less 68060) on a Z3660 in an A4000T, running 060-direct (the card's CPU boot mode, not its 68030 emulation) with 128 MB of card RAM — first-party record, 2026-09-25 ✅.
 - The native-chipset display and audio facts: research brief §21 (the screen manager's `DisplayScreen()`/`NewBitmap` chip-RAM bitmap on the native display) ✅; [`amigaux/amix-z3660rtg`](https://github.com/amigaux/amix-z3660rtg) `docs/X-INSTALL-RTG.md` (the console login on the chipset screen; the stock `startx` on the native chipset) ✅; the stock `cdevsw[]` rows 10 `screen` and 46 `audio` on the [major-number registry](../reference/major-number-registry.md) ✅.

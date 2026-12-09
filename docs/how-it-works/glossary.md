@@ -18,7 +18,7 @@ Entries are alphabetical. Acronyms sort by their letters (so "RDB" sits under R,
 AT&T's WE32x00-based minicomputer line whose SVR4 codebase Commodore reportedly ported, for
 licensing-cost reasons, rather than starting from a pre-existing 68k port 🟡 (community-reported — amigaunix.com hedges "it appears that"; corroborated by EAB/datagubbe, no primary citation). The 3B2 lineage is
 the suspected reason Amix defaults to the [s5](#s5) filesystem at install even though everyone uses
-[UFS](#ufs) 🟡. See [How Amix works: overview](overview.md).
+[UFS](#ufs) 🟡. Amix's own headers still carry 3B2 code (`sys/sys3b.h`, `u3b2` blocks) ✅, but the kernel came to the 68k through Motorola's port of the SVR4.0 trunk 🟡; see [kernel lineage](kernel-lineage.md) and [How Amix works: overview](overview.md).
 
 ## /usr/sys
 
@@ -226,6 +226,7 @@ addresses are assigned by [AUTOCONFIG](#autoconfig) at reset ✅. See [hardware]
 ## Sources
 
 - [`sources/research-brief.md`](https://github.com/amigaux/grimoire/blob/master/sources/research-brief.md) — sections 1, 2, 3, 4, 5, 6, 7, 9, 11 (the grounding source of every definition above); the stock-only scope of the HAT entry's CPU limit per the [040/060 status page](68040-68060-status.md)
+- The 3B2 entry's `sys/sys3b.h` and `u3b2` remnants and Motorola's port: [kernel lineage](kernel-lineage.md) (the shipped `amigaux/amix-system` tree ✅; the lineage reading 🟡).
 - Michael Ditto, *Writing Amix Device Drivers*, 1990 European Amiga Developer's Conference — driver model, `cdevsw`/`bdevsw`, majors/minors, `spl`/clist, `rdbunix` (the Ditto paper)
 - `amix_21_root.adf` analysis via `tools/inspect-adf.sh` — miniroot (s5; corrected 2026-07-05), `viper_kludge`, install/partition logic, `relocunix`/`make bootpart`
 - `amix_21_boot.adf` analysis via `tools/inspect-adf.sh` — compressed kernel, HAT panic string

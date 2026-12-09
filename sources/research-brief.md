@@ -794,3 +794,13 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   it, and touches `/var/tmp` only when it or `/usr/bin` exists ✅ (read). On a 1.1.2 install under emulation a
   counter kept in `/var/tmp` was gone after each boot, and under `/home` it advanced one step per boot ✅.
   Boot process, kernel build, the package walk-through.
+- **2026-11-12 — Kernel lineage.** Shipped 2.1c tree (`amigaux/amix-system` `debb2e1`): `master.d/kernel`
+  `REL = "4.0"`, `VER = "2"`; AT&T copyrights to 1990 and USL 1990 (72 files); 3B2 remnants (`sys/sys3b.h`,
+  `SYS_sys3b` 50, `u3b2` in 20 headers, `sys/hdelog.h`); 227 `head.sys` idents (103 at 11.x, 124 at 1.x);
+  Motorola in `sys/elf_68K.h` (1989), `sys/sit.h`, `sys/trap.h`; XENIX kept (`xnamfs`, `SYS_xenix` 40,
+  `cxenix`, `stri386ioctl`, 8 Microsoft headers); Sun ~155 files (VM, RPC, NFS, DES, KLM, TLI, sockets; not
+  the UFS headers); UC Regents 148; Lachman 27 headers; Commodore `usr/sys/amiga`, 45 notices ✅.
+  Comparison with two AT&T SVR4.0 trees, one for the 3B2 and one for the i386, published by a third
+  party on GitHub (first-party record, 2026-11-11): headers vs 3B2 117 equal / 105 newer / 0 older, vs i386 188 of 189
+  branch at Amix's revision; same bytes for 1,550 / 2,205 / 2,342 of 2,847 functions (3B2 / i386 / either),
+  505 (18 %) match neither ✅; defect sample 33 of 40 in the 3B2 text 🟡. Lineage reading 🟡.

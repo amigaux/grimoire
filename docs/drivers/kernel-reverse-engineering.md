@@ -340,7 +340,7 @@ When the console is dead but a savestate still works ([Step 3](#step-3-read-a-ru
 - Live `vfssw[]` / `nfstype` read from an Amiberry `SAVESTATE` (`A3K1` chunk, identity base `0x07800000`), cross-checked against the disassembly ✅.
 - On-box reproduction on Amix 2.1c: `sysfs(GETFSIND,"cdfs")` and a string-form `mount(2)` probe, showing `errno 22` ⇔ fstype absent from the booted kernel's `vfssw[]` ✅.
 - `<sys/mount.h>` (`MS_RDONLY=0x01`, `MS_FSS=0x02`, `MS_DATA=0x04`; `int mount(const char *, const char *, int, ...)`), `<sys/fstyp.h>` (`GETFSIND=1`, `GETFSTYP=2`, `GETNFSTYP=3`), `<sys/errno.h>` (`EINVAL=22`) from the Amix sysroot ✅.
-- SVR4.0 reference behaviour cross-checked against `calmsacibis995/svr4-src` `uts/i386/fs/vfs.c` (the `mount()`/`vfs_getvfssw` ordering) — Amix is a straight SVR4.0 port ✅.
+- SVR4.0 reference behaviour cross-checked against an AT&T SVR4.0 i386 tree published by a third party (`uts/i386/fs/vfs.c`) (the `mount()`/`vfs_getvfssw` ordering) — Amix is a straight SVR4.0 port ✅.
 - Two-arg Amiberry `SAVESTATE` IPC (`statefile` + `configfile`; one arg saves nothing, works at a panic screen) — firsthand, amix-cdfs CD-ROM port effort (2026-07-09/10) ✅.
 - Section-relative `nm` offset model for the linked kernel image `/usr/sys/relocunix` (bss offset = `text_size + data_size + nmval`, data offset = `text_size + nmval`; sizes from `size`), validated against the `scsicard[]` `0xc0de0001`/`0xc0de0002` product codes and the `block` global's `UNIX_Root` `PART` record in the A3K1 dump — firsthand ✅.
 - Same `objdump -dr` reloc-annotated method extended to the in-kernel SCSI path — `sdopen` and `getrdb` (RDB parser) traced by name out of their `exp` objects — firsthand ✅.

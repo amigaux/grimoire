@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-12-09 — the Z3660's Amix 68030 mode and the A4091/A4092 (79960b8, 9490bb4)
+
+An A4091/A4092 cannot be used with a Z3660 in its Amix 68030 mode: the firmware hides real Zorro III boards from the emulated machine, measured on an A4000D (two cold boots, the A4092 absent from Amix's board list). Two further reasons come from the firmware source: the Amix RAM window has no cache coherency for another bus master, and the emulated modes' Zorro III RAM is not answered on the bus. A4091 driver page and hardware page.
+
 ## 2026-12-07 — Networking an emulated Amix, tested on Amiberry 8.5.0 and 8.4.2 (fa716f9, f8a2c4e, 9d31937, dc89e58, ad45c44, 813e7a9, bfa3390)
 
 Putting Amix on your real LAN now gives three ways, run with amigaux 1.1.4 on Amiberry 8.5.0 and an 8.4.2-based build, after a machine config that runs 1.1.4 on both (also in tools/amix-amiberry.uae). Amiberry's user-mode network: a2065=slirp, the X-Surf-100 or the ZZ9000, nothing on the host, slirp_redir for telnet, ssh and FTP, scp needs -O, and oversize datagrams crash 8.5.0. A bridge with DHCP: a2065=tap0, the guest untouched, not the X-Surf-100 on 8.5.0. A routed TAP: the amigaux 1.1 guest half is one line in /etc/inet/interfaces, verified end to end. a2065=tap0 stands alone: an a2065_rom_options=mac= line on its own puts the card on slirp, so a chosen MAC is mac=…,tap0. The stock 2.1 recipe is kept.

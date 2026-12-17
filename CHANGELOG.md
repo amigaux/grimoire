@@ -2,6 +2,10 @@
 
 Started 2026-09-26.
 
+## 2026-12-17 — Networking: non-blocking connect, the TCP receive window (539a9d1)
+
+Under O_NONBLOCK, data written before a TCP connection is up is lost (stock 2.1c and 1.1); why O_NDELAY is safe; what a refused connect shows. The receive window is 4096 by default, not 24576, is not inherited on accept, and over 16 KiB brings the silent IP-to-TCP drop back on the 1.1 kernels. Quirk 75, porting traps (new Sockets section), emulation fidelity.
+
 ## 2026-12-09 — Kernel lineage page (e0e8e72, a0f7488)
 
 New page how-it-works/kernel-lineage.md: the Amix 2.1c kernel is AT&T SVR4.0 Version 2, from the SVR4.0 trunk at about the point the i386 release branched, reaching the 68k through Motorola's port. Section A is the evidence in Amix's own shipped files; section B compares the shipped kernel with two AT&T SVR4.0 trees, one for the 3B2 and one for the i386, published by a third party on GitHub, in aggregate figures. Linked from the overview, kernel architecture, the glossary's 3B2 entry, the index and llms.txt. The kernel reverse-engineering page describes its SVR4.0 i386 cross-check the same way.

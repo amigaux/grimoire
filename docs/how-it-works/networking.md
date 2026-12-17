@@ -1,6 +1,6 @@
 ---
 title: Networking
-summary: SVR4 STREAMS TCP/IP over the A2065 (aen0), static IP only, DNS off by default, NFS, the stock 4 KB TCP queue that drops inbound bursts, and the buggy SLIP / no-PPP caveats.
+summary: SVR4 STREAMS TCP/IP over the A2065 (aen0), static IP only, DNS off by default, NFS, the stock 4 KB TCP queue that drops inbound bursts, the receive window and non-blocking connect, and the buggy SLIP / no-PPP caveats.
 status: draft
 ---
 
@@ -262,13 +262,48 @@ emulation, 2026-11-02) ✅:
 |---|---|---|
 | `connect()` to a remote host | −1, errno 11 `EAGAIN` ("No more processes") | −1, errno 150 `EINPROGRESS` |
 | `select()` for write | writable at once | writable once connected |
-| `getsockopt(SO_ERROR)` | 0, for an open and a closed port alike | 0 when connected; for a refused port `select` reports readable and writable and `getsockopt` itself fails with `EPIPE` (32), raising `SIGPIPE` |
+| a `write()` before the connection is up | succeeds, and the data is **lost** (below) | cannot happen: `poll`/`select` do not report writable, a blocking `write` waits, a non-blocking one gets `EAGAIN` |
+| `getsockopt(SO_ERROR)` | 0, for an open and a closed port alike | 0 when connected; for a refused port 146 `ECONNREFUSED` if read straight after `connect()`, while a zero-timeout `poll` still shows nothing; once the refusal shows, `getsockopt` itself fails with `EPIPE` (32), raising `SIGPIPE` |
+| after a refused connect | `poll` gives `POLLERR`, `getsockopt` fails with `EPIPE`, **`read()` returns 0** (end of file), `write` gives `EPIPE` | `poll` gives `POLLERR` (`select` readable and writable), `getsockopt` fails with `EPIPE`, **`read()` returns −1, errno 146 `ECONNREFUSED`**, `write` gives `EPIPE` |
 | a second `connect()` | errno 149 `EALREADY` | errno 133 `EISCONN` |
 
-Under `O_NONBLOCK` the program learns nothing about the outcome. A connect to `127.0.0.1` or the box's
-own address completes at once (rc 0) under either flag. **Porting rule:** code written for POSIX
-(Dropbear's `dbclient` failed every outbound connection with "No more processes") should connect under
-`O_NDELAY`, switch to `O_NONBLOCK` once connected, and ignore `SIGPIPE` around the `SO_ERROR` query.
+The refused-connect rows were measured again on the stock 2.1c kernel (68030, emulation, a closed
+port on a host across the emulated network that answers every SYN with a reset in the same
+millisecond, 2026-12-17) ✅. Under `O_NONBLOCK`, `ECONNREFUSED` never reaches the program, except
+that once `connect()` itself returned it, because the reset was taken in first. A connect to
+`127.0.0.1` or the box's own address completes at once (rc 0) under either flag.
+
+**Under `O_NONBLOCK`, data written before the connection is up is lost, and nothing says so** ✅.
+`poll` and `select` report the socket writable at once and `write()` succeeds, but `sockmod` frees
+every write until the transport confirms the connection and records only `ENOTCONN` (134) in
+`SO_ERROR`. The peer receives the stream without its head: one intact run from an offset that is a
+multiple of 4096 to the end, then a normal end of file, with no hole. In 716800-byte transfers to a
+host across the network by a program that connects, waits for writable and writes, 8 and 9 of 10
+were short on the stock 2.1c kernel, and 7 to 9 of 10 on the 1.1 disks' 68030 and 68060 kernels.
+A blocking connect, or a connect under `O_NDELAY`, was whole in every run, and so was loopback,
+where the connection is up before `connect()` returns ✅. A program linked with the static
+`libsocket.a` loses the head the same way ✅.
+
+**Why `O_NDELAY` is safe** ✅. The stock `libsocket`'s `_connect2` tests only the `O_NDELAY` bit
+(`btst #2` at `0x8808` and `0x887e` in `libsockhost.so`, at `0xb898` and `0xb90e` in
+`libsockdns.so`). Under `O_NDELAY` it sends the connect request with an option length of −1, and
+`sockmod` answers that by putting a block the size of its write queue's high-water mark on that
+queue and disabling it. The stream head is then flow-controlled until the connection confirmation
+(`T_CONN_CON`) frees the block, so no write gets through early. `O_NONBLOCK` (`0x80`) does not take
+that path. A copy of the two libraries with those tests changed to accept `O_NONBLOCK` as well
+connected without losing the head in any run, on both kernel lines ✅.
+
+**Why `SO_ERROR` fails with `EPIPE`** ✅. When the refusal arrives (`T_DISCON_IND`), `sockmod`
+stores `ECONNREFUSED` as the socket's error and sends the stream head a write-side `M_ERROR` with
+`EPIPE`. From then on the stream head fails every `ioctl` on the stream with that error, and
+`getsockopt` is an `ioctl`, so the stored `ECONNREFUSED` cannot be read. `read()` still returns it
+under `O_NDELAY`.
+
+**Porting rule:** code written for POSIX (Dropbear's `dbclient` failed every outbound connection
+with "No more processes") should connect under `O_NDELAY`, switch to `O_NONBLOCK` once connected,
+and ignore `SIGPIPE` around the `SO_ERROR` query. When `poll` reports `POLLERR` and `getsockopt`
+fails with `EPIPE`, take the reason from `read()` (`ECONNREFUSED`). Never write to a socket whose
+`O_NONBLOCK` connect has not been confirmed.
 
 A `sockmod` open that fails can leave a freed queue on the STREAMS run list and panic the stock
 kernel in `queuerun` ([quirk 92](quirks.md#92-queuerun-panic)).
@@ -367,9 +402,14 @@ bytes, and a full segment is about 1500 of them:
 
 TCP's service procedure cannot run until `ipintr` returns. So whenever more than three full segments
 reach IP between two runs of the STREAMS scheduler, the rest of the pass is lost ✅. The per-connection
-**receive window** (24576 bytes, `SO_RCVBUF`) is a *different* queue, each connection's upper read
-queue, and changing it does not help. Shrinking the window below 4 KB avoids the loss only by capping
-throughput at about three segments per round trip.
+**receive window** (`SO_RCVBUF`) is a *different* queue, each connection's upper read queue, but it
+sets how much a sender may have in flight. A socket that does not set `SO_RCVBUF` offers 4096 bytes
+on the stock 2.1c kernel and the 1.1 kernels alike, connecting or accepted ✅.
+The data connection the stock `in.ftpd` opens from port 20 offers 24576 ✅. A 4096-byte window keeps a
+single connection to about three segments in flight, within this queue, so the loss needs a larger
+window, such as `in.ftpd`'s, a program's own `SO_RCVBUF`, or several connections at once 🟡
+(arithmetic, not measured on the stock kernel). Shrinking the window to 4 KB avoids the loss only by
+capping throughput at about three segments per round trip.
 
 **Who hits it.** Any driver that hands IP several frames at once. A polled driver does this by
 construction. [`z3660eth`](../drivers/z3660-ethernet-driver.md#receive-service-model) drains a whole
@@ -409,6 +449,72 @@ amix `kernel/k30/build-cross-kernel.sh --tcp-hiwat-fix` on the 68030 line ✅. T
 most two or three full frames per scheduler pass, then re-queue. The full Z3660 numbers, including
 the driver and firmware fixes that come on top, are on
 [Z3660 ethernet](z3660-ethernet.md#measured-amix).
+
+### The receive window on the 1.1 kernels: keep `SO_RCVBUF` small ✅ {#tcp-receive-window}
+
+The 1.1 kernels carry the patch above, so TCP's lower read queue holds 16384 bytes ✅. Measured on
+them, 2026-12-17: the 68030 and 68060 kernels under Amiberry, and a real A4000T with a 68060 on a
+Z3660 (the released 1.1.2 68060 disk, `zen0` at 100 Mbit, the host on the same LAN), each a
+700 KB download from a Linux host:
+
+- A new TCP socket offers a **4096-byte window** and `getsockopt(SO_RCVBUF)` on it returns 0, on
+  connecting and accepted sockets, with the stock `libsocket` and with `libsockfix` ✅.
+- `SO_RCVBUF` set before `connect()` becomes the offered window: 16384 and 32768 as set, 65536 as
+  65535 ✅.
+- **An accepted socket does not inherit the listener's `SO_RCVBUF`**: with 65536 on the listener,
+  the accepted socket's `getsockopt` gives 0 and its SYN-ACK offers 4096 ✅. Set the size on each
+  accepted socket.
+- **A window much over 16 KiB brings the uncounted drop back** ✅. When more than about ten full
+  segments arrive within one `ipintr` pass they overflow the 16 KB queue, silently as before:
+
+| Download | IP total − TCP total | TCP out of order | 700 KB took |
+|---|---|---|---|
+| Amiberry, 68030 or 68060 kernel, window 65535 | 38–40 | 137–138 | 3.7–5.1 s |
+| Amiberry, 68030 or 68060 kernel, window 4096 | 0–2 | 1 | 0.42–0.50 s |
+| A4000T 68060, 100 Mbit, window 65535 | 69 | 143 | 6.1–7.4 s |
+| A4000T 68060, 100 Mbit, window 4096 | 5 (the LAN's other traffic) | 1 | 3.25 s |
+
+The host sent every frame (in emulation its interface's transmit count equalled the box's IP total,
+and no driver error counted), so the gap between IP and TCP is the drop. About 60–100 KB of each
+700 KB was sent twice, each hole recovered on the sender's retransmission timeout. On these kernels,
+then, raising `SO_RCVBUF` is what causes the loss. Setting `SO_SNDBUF` alone made no difference ✅.
+
+**The best window depends on how fast frames arrive** 🟡 (one real box, one emulator; the same
+program and file, only `SO_RCVBUF` changed):
+
+| Window | Amiberry, 68060 kernel | Amiberry, 68030 kernel | A4000T 68060, 100 Mbit |
+|---|---|---|---|
+| 4096 (the default) | 0.42–0.45 s | 0.43–0.48 s | 3.25 s, no loss |
+| 8192 | 0.47–0.50 s | 1.03–1.17 s | 2.68–2.82 s |
+| 16384 | 1.43–1.45 s | 1.6–1.8 s | 2.45–2.67 s |
+| 32768–49152 | 3.5–4.8 s | 3.3–4.4 s | — |
+| 65536 | 3.7–4.5 s | 3.95–4.1 s | 6.1–7.4 s |
+
+The default never lost a segment. On the A4000T it bounds a download at about 220 KB/s, one window
+per round trip of about 18 ms, and 8–16 KiB was faster there. Under Amiberry, which hands the
+system frames faster than a 100 Mbit wire, 16 KiB was already three times slower than the default,
+so a size tuned in emulation does not carry over to hardware
+([emulation fidelity](emulation-fidelity.md#network-timing)). The 8192 row was measured with NcFTP's
+`-B 8192`; the others with a 20-line client that connects and reads to end of file.
+
+**Every data segment gets a delayed ACK** 🟡 (a reading of the SVR4 TCP source; the captures agree,
+but the box was not traced). In `tcp_input` the delayed ACK is set for every data segment, on the
+in-order path and after reassembly alike; the ACK goes out at once only when the global
+`tcpnodelack` is non-zero, and its default is 0. The delayed-ACK timer, `tcp_fasttimo`, runs every
+12 ticks, which is 200 ms at Amix's `HZ` of 60
+([loadable modules](../drivers/loadable-modules.md#kernel-facts-a-module-or-any-driver-author-needs)).
+So out-of-order segments bring few immediate duplicate ACKs, the sender seldom retransmits fast and
+waits for its timer instead, and a segment that fills a hole can wait up to 200 ms for its ACK. In
+the captures, 8–25 of the 28–52 resent segments of each download waited over 100 ms for the box's
+ACK, on both kernels and the A4000T. Later TCPs acknowledge such segments at once (RFC 5681 §4.2).
+
+**Programs that raise `SO_RCVBUF`.** NcFTP raises its data sockets' buffers to 64 KiB. A passive
+download connects, so it offers 65535 and loses; a PORT download is accepted, so it keeps 4096. With
+the amix `ncftp` 3.2.7-1 and 3.2.7-2 a passive 700 KB download took 4.1–5.9 s against 0.55–0.83 s
+in PORT mode under Amiberry, and 5.7–6.5 s against 3.7–4.0 s on the A4000T; with `-B 8192` it took
+0.47–1.17 s and 2.7–2.8 s ✅. From 3.2.7-3 the package keeps the system's receive buffer on the data
+socket. Leave `so-bufsize` in `ncftp` and `-B` on `ncftpget` unset on 1.1 unless you have measured a
+size on your own box.
 
 ## The `inetd` anti-looping throttle — one service refuses connections while the box is healthy ✅
 
@@ -752,3 +858,31 @@ A second real-hardware-verified example is the **`z3660eth`** driver for the **Z
   step that no first-boot script performs.
 - The `syslogd`/`m4` and console-logger rows (first-party record, 2026-10-26; emulation on both kernel lines) ✅ — see [quirks 77 and 78](quirks.md#77-syslogd-needs-m4).
 - The **non-blocking `connect()`** (first-party record, 2026-11-02) ✅ — the amix `userland/packages` Dropbear port's `connect` probe (socket, `fcntl`, `connect`, `select`, `SO_ERROR`, a second `connect`) on the 1.1 disks booted on 68030 and 68060 kernels in emulation, behind its patch 04 ([`amigaux/amix`](https://github.com/amigaux/amix) `userland/packages/dropbear`, `51ba153`, on `master`).
+- The **refused non-blocking `connect()`** (first-party record, 2026-12-17) ✅ — two GCC 14 probes
+  (connect to a closed port on a host across the emulated network; a zero-timeout `poll` and
+  `SO_ERROR` at once, then after 1 s `poll`, `SO_ERROR`, `read`, `write`, `SO_ERROR`) on the stock
+  2.1c kernel, 68030, emulation, with a host capture showing every SYN answered by a reset in the
+  same millisecond. The `EPIPE` cause read in the SVR4 `sockmod` (`sockmodrsrv`) and stream-head
+  (`strioctl`) source.
+- The **lost head under `O_NONBLOCK`** (first-party record, 2026-12-16) ✅ — 716800-byte
+  transfers to a host by a reproducer that connects non-blocking, waits for writable and writes,
+  ten runs per variant: the stock 2.1c kernel (68030, emulation) and the 1.1 disks' 68030 and 68060
+  kernels; blocking-connect, `O_NDELAY` and loopback controls; every lost head on the stock
+  kernel a multiple of 4096 (602112, 692224, 585728 … bytes received), its capture one
+  intact run to the true end. The library path read in
+  the stock `libsockhost.so` and `libsockdns.so` (`_connect2`) and the SVR4 `sockmod` source; the
+  patched-library runs loaded from a private directory, nothing installed.
+- The **receive window on the 1.1 kernels** (first-party record, 2026-12-17) ✅ (the window-size
+  timings and the delayed-ACK reading 🟡) — 700 KB downloads from a Linux host by a 20-line client
+  and by `ncftpget` (amix `ncftp` 3.2.7-1 and 3.2.7-2): the 68030 and 68060 kernels under Amiberry
+  and a real A4000T (68060, Z3660, the released 1.1.2 68060 disk, `zen0` at 100 Mbit); host
+  captures of the box's SYNs and ACKs, `netstat -s` and the host interface's counters around single
+  runs. The stock 2.1c windows from a host capture on the stock kernel (68030, emulation,
+  2026-12-17): 4096 on a plain socket's SYN and on `in.ftpd`'s SYN-ACK, 24576 on `in.ftpd`'s
+  port-20 data connection. The 16384 queue from the patch cited above; the delayed ACK from a
+  reading of the SVR4 `tcp_input` and `tcp_fasttimo`; `HZ` 60 from
+  [loadable modules](../drivers/loadable-modules.md). NcFTP 3.2.7 `libncftp/ftp.c`
+  `OpenDataConnection` raises both buffers to 65536; the package's
+  `patches/05-amix-data-socket-receive-buffer.patch` and `README.md` in
+  [`amigaux/amix`](https://github.com/amigaux/amix) `userland/packages/ncftp` (`57c4aff4`, on
+  `master`, read 2026-12-17). RFC 5681 §4.2 for the immediate ACK of out-of-order data.

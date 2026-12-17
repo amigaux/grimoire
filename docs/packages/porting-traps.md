@@ -1,6 +1,6 @@
 ---
 title: Porting Traps for Amix Packages
-summary: The traps a package author meets porting software to Amix (SVR4.0, 1992) with GCC 14 — FPU instructions a 68881/68882 or an FPU-less part lacks, the 68060's missing instructions, implicit declarations as errors and amix-decls.h, the libc gaps and who owns each symbol (libamixc99, amixrt, never acompat under GCC 14), 64-bit printf, configure probes, 14-byte file names on s5, the stock kernel's 16 MiB soft limits, /dev/urandom, relative symlinks, the pre-POSIX shell, and the older traps that still hold.
+summary: The traps a package author meets porting software to Amix (SVR4.0, 1992) with GCC 14 — FPU instructions a 68881/68882 or an FPU-less part lacks, the 68060's missing instructions, implicit declarations as errors and amix-decls.h, the libc gaps and who owns each symbol (libamixc99, amixrt, never acompat under GCC 14), 64-bit printf, configure probes, 14-byte file names on s5, the stock kernel's 16 MiB soft limits, /dev/urandom, non-blocking connect and SO_RCVBUF, relative symlinks, the pre-POSIX shell, and the older traps that still hold.
 status: reviewed
 ---
 
@@ -200,6 +200,21 @@ fall back as amix's `python3` wrapper does, when the device cannot be read ✅.
 - **The `NEEDED` name of a shared library is a file**: libtool's `libfoo.so.N.M.K` is renamed to
   the soname, with `libfoo.so` a link to it, as `libc.so.1` is ✅.
 
+## Sockets ✅ {#sockets}
+
+- **A non-blocking `connect()` needs `O_NDELAY`, not `O_NONBLOCK`** ✅. Under `O_NONBLOCK` the
+  stock `libsocket` reports writable at once, and what the program writes before the connection is
+  up is lost without an error; a refused connect is not reported either. Connect under `O_NDELAY`,
+  then switch flags ([networking](../how-it-works/networking.md#nonblocking-connect)).
+- **Leave `SO_RCVBUF` alone, or keep it at 16 KiB or less** ✅. The receive buffer is the TCP window
+  the box offers, and a window larger than the kernel's TCP input queue lets a sender burst past it:
+  the excess is dropped without a count and costs a retransmission timeout per segment. The default
+  is 4096. Upstream NcFTP raises its data sockets to 64 KiB, which made passive downloads several
+  times slower; the amix recipe drops that raise from 3.2.7-3. `SO_SNDBUF` made no difference ✅
+  ([networking](../how-it-works/networking.md#tcp-receive-window)).
+- **An accepted socket does not inherit the listener's `SO_RCVBUF`** ✅: set it on each accepted
+  socket if you set it at all.
+
 ## Scripts that run on the box ✅
 
 `/bin/sh` on Amix predates POSIX ✅. A smoke test, a wrapper or a boot step uses backticks (no
@@ -246,6 +261,9 @@ line with no newline ([quirk 88](../how-it-works/quirks.md#88-sed-drops-untermin
 - At amix `2a4ea2ab`, read 2026-11-30: `build/pkg/README.md` (`INSTALL_SCRIPTS`),
   `userland/packages/CONTRIBUTING.md` rule 5 and `docs/porting.md` (install scripts still
   unproven); the other entries checked again there. ✅
+- The socket entries (first-party record, 2026-12-16/17) ✅: the measurements and readings cited on
+  [networking](../how-it-works/networking.md#sources); amix `userland/packages/ncftp` `README.md`
+  and `patches/05-amix-data-socket-receive-buffer.patch` (`57c4aff4`), read 2026-12-17.
 - [Toolchain](../drivers/toolchain.md), [quirks](../how-it-works/quirks.md) and
   [package management](../how-it-works/package-management.md) on this site, for the entries they
   cover in full. ✅

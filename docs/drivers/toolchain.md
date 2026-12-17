@@ -551,7 +551,8 @@ are [above](#the-stock-shared-libc-getpwnam-first-call-sigsegv-and-the-static-li
   32-bit word, the high half on this big-endian CPU. The amix package gate's `ll`-printf check caught
   it at build time; the port formats through `libamixc99`'s `snprintf`.
 - **A non-blocking TCP `connect()` needs `O_NDELAY`, not `O_NONBLOCK`:** under `O_NONBLOCK` it fails
-  with `EAGAIN` and reports nothing, even for a refused port ([networking](../how-it-works/networking.md#nonblocking-connect)).
+  with `EAGAIN` and reports nothing, even for a refused port, and data written before the
+  connection is up is lost ([networking](../how-it-works/networking.md#nonblocking-connect)).
 - **`gethostbyname()` does not take a dotted quad:** parse IPv4 literals with `inet_addr()` first
   ([networking](../how-it-works/networking.md#gethostbyname-no-dotted-quad)).
 - **`/usr/bin/rsh` is the BSD remote shell** (setuid root, 15452 bytes), not the restricted shell ✅.

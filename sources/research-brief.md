@@ -804,3 +804,18 @@ rows) are cited in plain words; their hosts and run numbers are project bookkeep
   party on GitHub (first-party record, 2026-11-11): headers vs 3B2 117 equal / 105 newer / 0 older, vs i386 188 of 189
   branch at Amix's revision; same bytes for 1,550 / 2,205 / 2,342 of 2,847 functions (3B2 / i386 / either),
   505 (18 %) match neither ✅; defect sample 33 of 40 in the 3B2 text 🟡. Lineage reading 🟡.
+- **2026-12-17 — non-blocking `connect()` and the TCP receive window.** Under `O_NONBLOCK` a TCP
+  socket is writable at once and data written before the connection is up is freed by `sockmod`:
+  stock 2.1c 8 and 9 of 10 716800-byte transfers short, the 1.1 68030/68060 kernels 7–9 of 10, each
+  missing a head that is a multiple of 4096; blocking, `O_NDELAY` and loopback whole ✅. The stock
+  `libsocket` `_connect2` tests only `O_NDELAY` (`libsockhost.so` `0x8808`/`0x887e`), which makes
+  `sockmod` hold the writer until `T_CONN_CON` ✅. Refused connect on stock 2.1c: `O_NONBLOCK` →
+  `POLLERR`, `SO_ERROR` query fails `EPIPE`, `read` 0; `O_NDELAY` → `SO_ERROR` 146 at once, later
+  `EPIPE`, `read` −1/146; the `EPIPE` is `sockmod`'s write-side `M_ERROR` failing every `ioctl` ✅.
+  Receive window: a socket without `SO_RCVBUF` offers 4096 (`getsockopt` 0) on stock 2.1c and the
+  1.1 kernels; stock `in.ftpd`'s port-20 data connection offers 24576; `SO_RCVBUF` before `connect`
+  sets it; accept does not inherit it ✅. On the 1.1 kernels (queue 16384) a 65535 window loses 38–69
+  segments per 700 KB between IP and TCP, Amiberry and a real A4000T ✅; best size per medium 🟡;
+  delayed ACK on every data segment, `tcp_fasttimo` every 12 ticks = 200 ms at `HZ` 60 🟡. Corrects
+  the networking page's "receive window 24576". Networking, quirk 75, porting traps, emulation
+  fidelity, toolchain.

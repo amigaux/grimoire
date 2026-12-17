@@ -273,6 +273,17 @@ DHCP options ✅. On the emulator, then, a DHCP client identifier (option 61) bu
 carries the guest's address, and the UDP checksum the server sees is the emulator's. Real hardware
 has one address on both sides. See [raw DLPI on `aen0`](networking.md#raw-dlpi-aen).
 
+## Network timing: a TCP window tuned under Amiberry does not carry over 🟡 {#network-timing}
+
+On the 1.1 kernels a receive window over about 16 KiB loses segments silently between IP and TCP,
+and both an emulator and real hardware show it: with a 64 KiB window a 700 KB download lost about 40
+segments under Amiberry and about 69 on a real A4000T with a 68060 at 100 Mbit ✅. Below that the
+two part ways 🟡 (one real box, one emulator): with a 16 KiB window the download was three times
+slower than with the default 4 KiB under Amiberry, but faster than the default on the A4000T. The
+likely reason is that Amiberry hands the guest frames faster than a 100 Mbit wire, so more of them
+reach IP within one pass of its input routine 🟡. Time window sizes on the hardware they are for.
+Numbers and mechanism: [networking](networking.md#tcp-receive-window).
+
 ## Blaming an emulator release needs the same image on the *old* build
 
 Withdrawn 2026-10-04 (bench process); the ENXIO-vs-EIO contrast lives on [the boot process](boot-process.md#how-the-kernel-picks-the-root-filesystem).
@@ -301,6 +312,8 @@ The lesson that "on an emulated 68k, *the machine hung* ≠ *your driver hung*" 
   mandatory `cycle_exact=false`.
 
 ## Sources
+- The **network timing** under Amiberry and on a real A4000T (first-party record, 2026-12-17) ✅/🟡 —
+  the receive-window downloads cited on [networking](networking.md#sources).
 - The **A2065 address rewrite** (first-party record, 2026-10-30) ✅ (same address on every emulated board 🟡) — the amix `userland/base` DLPI probe saw `00:80:10:ff:ff:ff` in the guest while the test DHCP server saw the configured address ([`amigaux/amix`](https://github.com/amigaux/amix) `userland/base/docs/dhcp-probe.md`, `8ee48af`); Amiberry's `a2065.cpp` (`mungepacket`) does the rewrite.
 
 - The **relink-corruption measurement** under emulation (first-party record, 2026-07-20/21): a 20-round relink measurement; the mechanism and figures are on [building a kernel](../drivers/kernel-build.md#the-d245-boot-breaker-an-intermittent-ld-corruption).

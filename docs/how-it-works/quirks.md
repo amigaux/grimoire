@@ -87,7 +87,7 @@ Each item is one line: what it is, the ✅/🟡 confidence tag carried from the 
 | 72 | **A local `AF_UNIX` stream socket can deliver stale data under memory pressure** — on Amix 2.1c with about 8 MB of fast RAM and a non-blocking writer, a read can return whole 4 KB pages from earlier in the stream; X clients (Xlib writes non-blocking) die on misparsed requests. Third-party report, not reproduced here; none seen with 12 MB or more | 🟡 | [Quirks §72](#72-af-unix-memory-pressure), [X11 & desktop](x11-and-desktop.md) |
 | 73 | **Amiberry builds before upstream commit `845af02` corrupt Amix data in the 68030 MMU's "more compatible" mode** (`cpu_compatible=true`) — a misaligned `MOVES` was not split across a page boundary, and Amix copies between kernel and user space with `MOVES`. On an older build set `cpu_compatible=false`. Third-party report, not reproduced here | 🟡 | [Quirks §73](#73-amiberry-moves-page-boundary), [Amix on Amiberry](../getting-started/emulation-amiberry.md) |
 | 74 | **Without an FPU the stock 68030 kernel boots, then panics at the first signal** — the boot probe prints `no fpu detected` and carries on, but `sendsig` is the one caller of the FP-state routines that never checks `fpu_present`: its FRESTORE (kernel text `0x12A`) takes a Line-F fault in supervisor mode, in `init`, seconds after boot. Triage rule: *`no fpu detected`, then a kernel fault in pid 1 at load base + `0x12A`, vector `0xB`* = the card has no FPU — not the disk driver, Kickstart or RAM. Fixed on the 68030 line in emulation | ✅ | [Quirks §74](#74-no-fpu-signal-panic), [Hardware](hardware.md#cpu-mmu-fpu-all-three-mandatory) |
-| 75 | **Inbound TCP bursts lose every segment past the third, and nothing counts it** — the stock kernel's `ipintr` frees a datagram when TCP's lower read queue is full, and that queue's high-water mark is 4096 bytes, so the 4th full segment of any batch IP processes in one pass is dropped. Signature: push ≪ pull, hundreds of sender retransmissions, `netstat -s` IP total a few hundred above TCP total, every error counter 0. Fix: `tcpm_info[3].mi_hiwat` `0x1000` → `0x4000` (one long word) | ✅ | [Quirks §75](#75-tcp-lower-read-queue-4k), [Networking](networking.md#tcp-lower-read-queue) |
+| 75 | **Inbound TCP bursts lose every segment past the third, and nothing counts it** — the stock kernel's `ipintr` frees a datagram when TCP's lower read queue is full, and that queue's high-water mark is 4096 bytes, so the 4th full segment of any batch IP processes in one pass is dropped. Signature: push ≪ pull, hundreds of sender retransmissions, `netstat -s` IP total a few hundred above TCP total, every error counter 0. A socket's default window (4096) keeps one connection under the queue; the stock `in.ftpd`'s data connection offers 24576. Fix: `tcpm_info[3].mi_hiwat` `0x1000` → `0x4000` (one long word); with it, a window over 16 KiB brings the loss back | ✅ | [Quirks §75](#75-tcp-lower-read-queue-4k), [Networking](networking.md#tcp-lower-read-queue) |
 | 76 | **Stock `diff` has no unified format** — `/usr/bin/diff -u` answers `diff: invalid option -u`; only `-c` exists. The stock `public` package's `/usr/public/bin/patch` (patch level 12u4) *does* apply unified diffs | ✅ | [Quirks §76](#76-stock-diff-no-u), [Cheat sheet](../reference/commands-cheatsheet.md) |
 | 77 | **`syslogd` pipes `/etc/syslog.conf` through `/usr/ccs/bin/m4`, which only the C development set ships** — without it every file action is `UNUSED` and nothing is logged, while the log driver works. Install the development set (or m4 alone) before trusting an empty log | ✅ | [Quirks §77](#77-syslogd-needs-m4), [Networking](networking.md) |
 | 78 | **After boot, kernel `printf` lines are kept in the message buffer only when a console logger is registered** (`syslogd`'s `I_CONSLOG`) — otherwise they go to the console device and are kept nowhere | ✅ | [Quirks §78](#78-putbuf-needs-conslog) |
@@ -525,7 +525,9 @@ cause is in the stock stack, not the card or the wire. `ipintr` passes each data
 `canput()` succeeds on TCP's lower read queue. Otherwise it frees the datagram, with no statistic
 and its `STRLOG` compiled out. That queue holds **4096 bytes** (`tcpm_info[]`'s `hiwat`), so in a
 single `ipintr` pass the third full segment fills it and the fourth onward are discarded. The
-per-connection receive window is a different queue and does not help.
+per-connection receive window is a different queue, but it sets how much a sender may send at once:
+a socket that does not set `SO_RCVBUF` offers 4096 bytes, while the data connection of the stock
+`in.ftpd` offers 24576, enough to overrun the queue.
 
 **Triage rule:** compare `netstat -s`'s IP "total packets received" with TCP's over one
 transfer. A gap of hundreds, with every error counter zero, is this queue, not the driver. (The
@@ -536,6 +538,12 @@ triggers it most, because it hands IP several frames per pass.
 `/stand/unix` at file offset `0xe6ba4`, old value `0x1000`. On a running kernel raise the live
 queue's `q_hiwat` instead. Measured on a Z3660 box: push 24.6 → 334 KB/s, retransmissions 372 → 13.
 Mechanism, offsets and numbers: [networking](networking.md#tcp-lower-read-queue).
+
+**The fix moves the limit, it does not remove it** ✅. The 1.1 kernels carry it, and on them a
+receive window over about 16 KiB brings the same silent drop back: with `SO_RCVBUF` at 65536 a
+700 KB download lost 38–69 segments between IP and TCP and took 3.7–5.1 s under Amiberry and
+6.1–7.4 s on a real A4000T, against 0.42–0.50 s and 3.25 s with the default 4096. An accepted socket does not inherit the listener's `SO_RCVBUF`. Leave it unset, or
+keep it at 16 KiB or less ([networking](networking.md#tcp-receive-window)).
 
 ### 14. An unhandled board interrupt storms the kernel ✅
 
@@ -2061,6 +2069,11 @@ platform not declared `SystemV` vfork (`HasVFork YES`), so an SVR4 cf file must 
   `putq` / `canput` disassembly against the USL SVR4 `netinet` source, the `tcpm_info` word read in
   the 2.1c `/stand/unix`, and the live-kernel and patched-kernel push rows on a real Z3660 box
   (first-party record); detail and citations on [networking](networking.md#sources).
+- The **receive window on the 1.1 kernels** (first-party record, 2026-12-17) ✅ — quirk 75's
+  window paragraph: host captures of the box's SYNs and ACKs and `netstat -s` differences around
+  700 KB downloads, under Amiberry and on a real A4000T; the stock 2.1c windows (4096 on a plain
+  socket, 24576 on `in.ftpd`'s port-20 data connection) from a capture on the stock kernel; detail
+  on [networking](networking.md#sources).
 - The **1.1 namelist and the `sar`/`crash` messages** (first-party record, 2026-10-31) ✅ — quirks 26, 44, 80: see the matching Sources entry on [the kernel-probing page](../drivers/kernel-reverse-engineering.md#namelist-bound-1-1).
 - The **`/etc/netstat_data` address cache** (first-party record, 2026-11-30) ✅/🔴 — quirk 104 and the pointers in quirks 80 and 93: the file read on a host and compared with the symbols of each disk's `/stand/unix` under the load address `sys3b(_m68k_KERNADDR)` returned; live runs of `netstat` and `ifconfig` on a real A4000 (16 MB at `0x08000000`) with the stock 2.1c kernel (sha256 `80a1204f…`, [versions](../reference/versions.md)) and two other kernel builds, each on a disk prepared in an emulator, with the cache as left and then removed; the same in an emulated A3000 with its memory at `0x08000000`; a `/dev/kmem` read of the node name at the rebuilt address.
 - The **`netstat -rn` routehash failure** (first-party record, 2026-10-30) ✅/🟡 — quirk 93: see the matching Sources entry on [the networking page](networking.md#static-ip-configuration-no-dhcp). The bench image's kernel (first-party record, 2026-10-30) ✅: the k30 kernel work's comparison of the booted kernel with the image's `/stand/unix` (size, `sum -r`, cdfs and A3091 strings, text size against the stock link).
